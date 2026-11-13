@@ -1,0 +1,410 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		CEF11B1AF4D998D7B100D6EE /* GameKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0E2399176E1F0C171D419A3E /* GameKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C98E5147A42D98C2F671937F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1D58862CF0D4A3CF45FD200F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6A4EEBA6F79F70C4130F9A53;
+			remoteInfo = BallsAdventure;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		616DE44E54804072EBD053AF /* BallsAdventure.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BallsAdventure.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		392474A111E34AF830097005 /* BallsAdventureTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BallsAdventureTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		61C0ABFD3D39E65AB66D5CE8 /* BallsAdventure */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BallsAdventure;
+			sourceTree = "<group>";
+		};
+		D9EDE4A37B3C30B4CD759853 /* BallsAdventureTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BallsAdventureTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4D63F4FF5E068D42C4FB29A1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CEF11B1AF4D998D7B100D6EE /* GameKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2EC87FDCEB17B420AF6FCEBC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2B9111C76262234396687177 = {
+			isa = PBXGroup;
+			children = (
+				61C0ABFD3D39E65AB66D5CE8 /* BallsAdventure */,
+				D9EDE4A37B3C30B4CD759853 /* BallsAdventureTests */,
+				BFDE33AE0CFE7A1E48064D38 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BFDE33AE0CFE7A1E48064D38 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				616DE44E54804072EBD053AF /* BallsAdventure.app */,
+				392474A111E34AF830097005 /* BallsAdventureTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6A4EEBA6F79F70C4130F9A53 /* BallsAdventure */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 956306A20E21364C8729DDCF;
+			buildPhases = (
+				C8E04749473E3CA7DFB2A6BD /* Sources */,
+				4D63F4FF5E068D42C4FB29A1 /* Frameworks */,
+				A25AF70EBE33580791BB866D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				61C0ABFD3D39E65AB66D5CE8 /* BallsAdventure */,
+			);
+			name = BallsAdventure;
+			packageProductDependencies = (
+				0E2399176E1F0C171D419A3E /* GameKit */,
+			);
+			productName = BallsAdventure;
+			productReference = 616DE44E54804072EBD053AF /* BallsAdventure.app */;
+			productType = "com.apple.product-type.application";
+		};
+		75E58F7FE5E0D018E2301D4A /* BallsAdventureTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F107D4C6D7650AB4C4AC3E3C;
+			buildPhases = (
+				0E4C952E5451F19EB60E84AE /* Sources */,
+				2EC87FDCEB17B420AF6FCEBC /* Frameworks */,
+				87073A0E0E621D30B045FBCF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				639B5F22A0A3824375DD185E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D9EDE4A37B3C30B4CD759853 /* BallsAdventureTests */,
+			);
+			name = BallsAdventureTests;
+			packageProductDependencies = (
+			);
+			productName = BallsAdventureTests;
+			productReference = 392474A111E34AF830097005 /* BallsAdventureTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1D58862CF0D4A3CF45FD200F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					6A4EEBA6F79F70C4130F9A53 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					75E58F7FE5E0D018E2301D4A = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 6A4EEBA6F79F70C4130F9A53;
+					};
+				};
+			};
+			buildConfigurationList = E126494ED059FBC68AD33367;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 2B9111C76262234396687177;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6CAECCCA020DDA7276F49CC1 /* XCLocalSwiftPackageReference "Packages/GameKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BFDE33AE0CFE7A1E48064D38 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6A4EEBA6F79F70C4130F9A53 /* BallsAdventure */,
+				75E58F7FE5E0D018E2301D4A /* BallsAdventureTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A25AF70EBE33580791BB866D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		87073A0E0E621D30B045FBCF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C8E04749473E3CA7DFB2A6BD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E4C952E5451F19EB60E84AE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		639B5F22A0A3824375DD185E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6A4EEBA6F79F70C4130F9A53 /* BallsAdventure */;
+			targetProxy = C98E5147A42D98C2F671937F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		937A061042D117962C9BB69A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		1D79871E2817A0F3795B04E8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		33B4F6BB5976637BBCCE1DB9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Balls Adventure";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ngstudio.ballsadventure;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		0D2FB1F519579FE53702008B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Balls Adventure";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ngstudio.ballsadventure;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		AB30EFD5EC296757871EE10E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ngstudio.ballsadventure.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BallsAdventure.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BallsAdventure";
+			};
+			name = Debug;
+		};
+		0445CFE05D75FDA752F9789B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ngstudio.ballsadventure.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BallsAdventure.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BallsAdventure";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E126494ED059FBC68AD33367 /* Build configuration list for PBXProject "BallsAdventure" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				937A061042D117962C9BB69A /* Debug */,
+				1D79871E2817A0F3795B04E8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		956306A20E21364C8729DDCF /* Build configuration list for PBXNativeTarget "BallsAdventure" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				33B4F6BB5976637BBCCE1DB9 /* Debug */,
+				0D2FB1F519579FE53702008B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F107D4C6D7650AB4C4AC3E3C /* Build configuration list for PBXNativeTarget "BallsAdventureTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB30EFD5EC296757871EE10E /* Debug */,
+				0445CFE05D75FDA752F9789B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		6CAECCCA020DDA7276F49CC1 /* XCLocalSwiftPackageReference "Packages/GameKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/GameKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0E2399176E1F0C171D419A3E /* GameKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GameKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 1D58862CF0D4A3CF45FD200F /* Project object */;
+}
