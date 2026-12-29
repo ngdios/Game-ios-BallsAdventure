@@ -11,6 +11,9 @@ struct StoreScreen: View {
     @State private var shownName: Int
     @State private var forward = true
     @State private var askUnlock = false
+    @State private var askBuy = false
+    /// Re-evaluates rentals once a minute while the store is open.
+    @State private var now = ProgressRepository.nowMs()
     @State private var unlockPop = 0
     @State private var dragAcc: CGFloat = 0
 
@@ -25,7 +28,10 @@ struct StoreScreen: View {
 
     var body: some View {
         let progress = g.progress.state
-        let unlocked = progress.isBallUnlocked(viewed)
+        let owned = progress.isBallUnlocked(viewed)
+        let unlocked = progress.isBallUsable(viewed, now)
+        let rentLeft = owned ? 0 : progress.rentalLeft(viewed, now)
+        let unlockAt = BallCatalog.unlockLevel[viewed]
         let selected = progress.selectedBall == viewed
         ScrollViewReader { proxy in
             GeometryReader { geo in
@@ -68,7 +74,7 @@ struct StoreScreen: View {
                         .frame(maxWidth: .infinity)
                         Spacer(minLength: 0)
                         // lock badge over the 3D ball
-                        ZStack {
+                        VStack(spacing: 6) {
                             if !unlocked {
                                 HStack(spacing: 0) {
                                     GameIcon(.LOCK, size: 24)
@@ -79,15 +85,23 @@ struct StoreScreen: View {
                                 .padding(.vertical, 8)
                                 .background(RoundedRectangle(cornerRadius: 20, style: .circular).fill(Color(argb: 0xCC8A1F10)))
                                 .pulseScale(0.92, 1.08, period: 800)
+                            } else if rentLeft > 0 {
+                                GameText("1-DAY BALL · \(Self.timeLeft(rentLeft)) LEFT", size: 16, color: .white)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(RoundedRectangle(cornerRadius: 16, style: .circular).fill(Color(argb: 0xCC1F5E8A)))
+                            }
+                            if !owned && unlockAt <= LevelGenerator.MAX_LEVEL {
+                                GameText("Clear level \(unlockAt) to keep it forever.", size: 15, color: GameColors.SkyPale, maxLines: 2)
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .frame(height: 60)
-                        Spacer().frame(height: 150)
+                        .frame(height: 76)
+                        Spacer().frame(height: 134)
                         ScrollView(.horizontal, showsIndicators: false) {
                             LazyHStack(spacing: 10) {
                                 ForEach(0..<count, id: \.self) { id in
-                                    Thumb(id: id, active: id == viewed, unlocked: progress.isBallUnlocked(id), selected: progress.selectedBall == id) {
+                                    Thumb(id: id, active: id == viewed, unlocked: progress.isBallUsable(id, now), selected: progress.selectedBall == id) {
                                         select(id)
                                     }
                                     .id(id)
@@ -103,7 +117,13 @@ struct StoreScreen: View {
                             } else if unlocked {
                                 WoodButton("SELECT", { g.progress.selectBall(viewed) }, color: .GREEN, icon: .BALL, height: 66, textSize: 26)
                             } else {
-                                WoodButton(AdCopy.unlockBall, { askUnlock = true }, color: .GOLD, icon: .AD, height: 66, textSize: 20)
+                                VStack(spacing: 8) {
+                                    WoodButton("BUY FOR 1 DAY · \(BallCatalog[viewed].rarity.price)", { askBuy = true },
+                                               color: .GOLD, icon: .COIN, height: 62, textSize: 20)
+                                        .fillMaxWidth()
+                                    WoodButton(AdCopy.rentBall, { askUnlock = true }, color: .BLUE, icon: .AD, height: 48, textSize: 17)
+                                        .fillMaxWidth(0.8)
+                                }
                             }
                         }
                         .fillMaxWidth()
@@ -122,13 +142,15 @@ struct StoreScreen: View {
                     WatchAdDialog(
                         visible: askUnlock,
                         title: "NEW BALL",
-                        message: AdCopy.unlockBallMessage(BallCatalog[viewed].name),
+                        message: AdCopy.rentBallMessage(BallCatalog[viewed].name),
                         onWatch: {
                             askUnlock = false
                             let id = viewed
                             g.ads.show(.unlockBall, onReward: {
-                                g.progress.unlockBall(id)
-                                g.progress.selectBall(id)
+                                let t = ProgressRepository.nowMs()
+                                g.progress.rentBall(id, nowMs: t)
+                                g.progress.selectBall(id, nowMs: t)
+                                now = t
                                 g.playUnlock()
                             })
                         },
@@ -136,9 +158,25 @@ struct StoreScreen: View {
                     ) {
                         BallThumb(viewed).frame(width: 100, height: 100)
                     }
+
+                    BuyBallDialog(visible: askBuy, id: viewed, coins: progress.coins, onBuy: {
+                        askBuy = false
+                        let t = ProgressRepository.nowMs()
+                        if g.progress.buyBall(viewed, nowMs: t) {
+                            g.progress.selectBall(viewed, nowMs: t)
+                            now = t
+                            g.playUnlock()
+                        }
+                    }, onDismiss: { askBuy = false })
                 }
             }
+            .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in
+                now = ProgressRepository.nowMs()
+                g.progress.expireRentals(nowMs: now)
+            }
             .onAppear {
+                now = ProgressRepository.nowMs()
+                g.progress.expireRentals(nowMs: now)
                 g.controller.showStore()
                 unlockPop += 1
             }
@@ -147,11 +185,17 @@ struct StoreScreen: View {
                 withAnimation(.composeDefault) { proxy.scrollTo(max(v - 2, 0), anchor: .leading) }
             }
             .onChange(of: progress.unlockedBalls) { _, _ in unlockPop += 1 }
+            .onChange(of: progress.ballRentals) { _, _ in unlockPop += 1 }
             .onDisappear {
                 g.controller.selectBall(g.progress.state.selectedBall)
                 g.controller.leaveStore()
             }
         }
+    }
+
+    static func timeLeft(_ ms: Int64) -> String {
+        let m = Int((ms + 59_999) / 60_000)
+        return m >= 60 ? "\(m / 60)H \(m % 60)M" : "\(m)M"
     }
 
     private func nameTransition(_ width: CGFloat) -> AnyTransition {
@@ -236,5 +280,48 @@ private struct Thumb: View {
         }
         .scaleEffect(active ? 1.12 : 1)
         .animation(.compose(dampingRatio: 0.5, stiffness: Stiffness.Medium), value: active)
+    }
+}
+
+/// Android 1.1 "Buy it for N coins?" prompt: a one-day rental paid with coins.
+private struct BuyBallDialog: View {
+    let visible: Bool
+    let id: Int
+    let coins: Int
+    let onBuy: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        let def = BallCatalog[id]
+        let price = def.rarity.price
+        let enough = coins >= price
+        let unlockAt = BallCatalog.unlockLevel[id]
+        GameDialog(visible, onDismiss: onDismiss) {
+            WoodPanel(title: def.name.uppercased()) {
+                BallThumb(id).frame(width: 100, height: 100).pulseScale(0.94, 1.06)
+                Spacer().frame(height: 8)
+                HStack(spacing: 6) {
+                    GameText("Buy it for \(price)", size: 20, color: .white)
+                    GameIcon(.COIN, size: 24)
+                    GameText("coins?", size: 20, color: .white)
+                }
+                Spacer().frame(height: 6)
+                GameText("You can use this ball for only one day. After 24 hours it locks again.", size: 15,
+                         color: Color(argb: 0xFFEAF8EE), maxLines: 3)
+                if unlockAt <= LevelGenerator.MAX_LEVEL {
+                    Spacer().frame(height: 4)
+                    GameText("Clear level \(unlockAt) to keep it forever.", size: 15, color: GameColors.SkyPale, maxLines: 2)
+                }
+                if !enough {
+                    Spacer().frame(height: 6)
+                    GameText("You need \(price - coins) more coins.", size: 16, color: GameColors.Coral, maxLines: 2)
+                }
+                Spacer().frame(height: 14)
+                WoodButton("BUY", onBuy, color: .GOLD, icon: .COIN, enabled: enough).fillMaxWidth()
+                Spacer().frame(height: 8)
+                WoodButton("CANCEL", onDismiss, color: .GRAY, height: 46, textSize: 18).fillMaxWidth(0.75)
+            }
+            .fillMaxWidth()
+        }
     }
 }

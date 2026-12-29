@@ -35,7 +35,7 @@ final class GoldenLevelsTests: XCTestCase {
         XCTAssertFalse(list.isEmpty)
         for g in list {
             let n = g["n"] as! Int
-            let l = LevelGenerator.generate(n)
+            let l = LevelGenerator.generate(n, features: false)
             let pieces = g["pieceList"] as! [[String: Any]]
             XCTAssertEqual(pieces.count, l.pieces.count, "level \(n) piece count")
             for (i, gp) in pieces.enumerated() where i < l.pieces.count {
@@ -62,6 +62,9 @@ final class GoldenLevelsTests: XCTestCase {
         for (n, b) in bitsList.enumerated() where Golden.bits(LevelGenerator.difficulty(n)) != b {
             XCTFail("difficulty(\(n)) = \(LevelGenerator.difficulty(n)), android bits \(b)")
         }
-        for n in 1...LevelGenerator.MAX_LEVEL where LevelGenerator.palette(n) != ((n - 1) / 100) % 4 { XCTFail("palette \(n)") }
+        // Android 1.0 had four worlds; 1.1 has eight (Snowy Peaks, Desert Oasis, Lantern Night, Candy Land added).
+        for n in 1...LevelGenerator.MAX_LEVEL where LevelGenerator.classicPalette(n) != ((n - 1) / 100) % 4 { XCTFail("palette \(n)") }
+        for n in 1...LevelGenerator.MAX_LEVEL where LevelGenerator.palette(n) != ((n - 1) / 100) % 8 { XCTFail("1.1 palette \(n)") }
+        XCTAssertEqual(Palette.all.count, LevelGenerator.WORLDS)
     }
 }

@@ -89,7 +89,7 @@ enum Golden {
 
     /// Same fields as one line of levels.json (hashes as hex strings, floats as int bits).
     static func levelFingerprint(_ n: Int) -> [String: String] {
-        let l = LevelGenerator.generate(n)
+        let l = LevelGenerator.generate(n, features: false)
         let tr = l.track
         var r: [String: String] = [:]
         r["n"] = String(n)
@@ -249,11 +249,12 @@ enum Golden {
         let lis = RecListener()
         let fx = RecFx()
         let w = GameWorld(lis)
+        w.classicControls = true
         w.effects = fx
         w.sensitivity = sensitivity
         w.input.screenW = 1080
         w.input.screenH = 2400
-        w.setLevel(LevelGenerator.generate(n))
+        w.setLevel(LevelGenerator.generate(n, features: false))
         var chain = H()
         var samples: [[String: Any]] = []
         var frame = 0
@@ -320,7 +321,8 @@ enum Golden {
     static func noInputTrace(_ n: Int) -> (frames: Int, t: Float, state: Int, stars: Int, coins: Int, chain: String, eventHash: String) {
         let lis = RecListener()
         let w = GameWorld(lis)
-        w.setLevel(LevelGenerator.generate(n))
+        w.classicControls = true
+        w.setLevel(LevelGenerator.generate(n, features: false))
         w.prepare()
         w.input.down(); w.input.up()
         var chain = H()

@@ -6,7 +6,7 @@ import GameKit
 
 enum IconKind: String, CaseIterable {
     case SETTINGS, MUSIC, SOUND, VIBRATE, LOCK, PLAY, PAUSE, BACK, STAR, COIN, AD, HOME, RETRY,
-         LEFT, RIGHT, CHECK, GRID, CLOSE, SKIP, DOC, SHIELD, CROWN, BALL, SPEED, EYE, MAP
+         LEFT, RIGHT, CHECK, GRID, CLOSE, SKIP, DOC, SHIELD, CROWN, BALL, SPEED, EYE, MAP, CHEST, GIFT, BELL, MAIL
 }
 
 /// `GameIcon(kind, modifier, tint, off)`. Pass `size` for Compose `Modifier.size(x.dp)`.
@@ -212,6 +212,25 @@ func drawGameIcon(_ ctx: GraphicsContext, _ size: CGSize, _ kind: IconKind, _ ti
         path.closeSubpath()
         ctx.fill(path, with: fill)
         ctx.stroke(polyline([p(0.34, 0.5), p(0.46, 0.62), p(0.68, 0.38)]), with: shade, style: round(w * 0.08))
+    case .CHEST:
+        // wooden chest with gold bands; full colour, tint ignored
+        let wood = GraphicsContext.Shading.color(Color(argb: 0xFFB0702E))
+        let woodDark = GraphicsContext.Shading.color(Color(argb: 0xFF6E3F17))
+        let gold = GraphicsContext.Shading.color(GameColors.Gold)
+        ctx.fill(roundRectPath(p(0.08, 0.2), sz(0.84, 0.32), w * 0.14), with: woodDark)
+        ctx.fill(roundRectPath(p(0.1, 0.22), sz(0.8, 0.28), w * 0.12), with: wood)
+        ctx.fill(roundRectPath(p(0.1, 0.48), sz(0.8, 0.38), w * 0.05), with: wood)
+        ctx.fill(Path(CGRect(origin: p(0.1, 0.46), size: sz(0.8, 0.06))), with: woodDark)
+        ctx.fill(Path(CGRect(origin: p(0.22, 0.22), size: sz(0.08, 0.64))), with: gold)
+        ctx.fill(Path(CGRect(origin: p(0.7, 0.22), size: sz(0.08, 0.64))), with: gold)
+        ctx.fill(roundRectPath(p(0.42, 0.42), sz(0.16, 0.2), w * 0.04), with: gold)
+        ctx.fill(circlePath(p(0.5, 0.52), w * 0.03), with: woodDark)
+    case .GIFT:
+        ctx.fill(roundRectPath(p(0.14, 0.42), sz(0.72, 0.46), w * 0.06), with: fill)
+        ctx.fill(roundRectPath(p(0.08, 0.3), sz(0.84, 0.16), w * 0.05), with: fill)
+        ctx.fill(Path(CGRect(origin: p(0.45, 0.3), size: sz(0.1, 0.58))), with: shade)
+        ctx.stroke(Path(ellipseIn: CGRect(origin: p(0.24, 0.12), size: sz(0.26, 0.2))), with: fill, lineWidth: w * 0.07)
+        ctx.stroke(Path(ellipseIn: CGRect(origin: p(0.5, 0.12), size: sz(0.26, 0.2))), with: fill, lineWidth: w * 0.07)
     case .CROWN:
         ctx.fill(poly(0.1, 0.3, 0.32, 0.52, 0.5, 0.2, 0.68, 0.52, 0.9, 0.3, 0.8, 0.8, 0.2, 0.8), with: fill)
     case .BALL:
@@ -235,5 +254,25 @@ func drawGameIcon(_ ctx: GraphicsContext, _ size: CGSize, _ kind: IconKind, _ ti
     case .EYE:
         ctx.stroke(Path(ellipseIn: CGRect(origin: p(0.06, 0.26), size: sz(0.88, 0.48))), with: fill, lineWidth: w * 0.08)
         ctx.fill(circlePath(p(0.5, 0.5), w * 0.15), with: fill)
+    case .BELL:
+        // Android 1.1 Notifications tile: domed bell, flared rim, clapper and knob
+        var path = Path()
+        path.move(to: p(0.5, 0.14))
+        path.addCurve(to: p(0.26, 0.5), control1: p(0.34, 0.14), control2: p(0.26, 0.28))
+        path.addLine(to: p(0.26, 0.62))
+        path.addQuadCurve(to: p(0.12, 0.76), control: p(0.2, 0.72))
+        path.addLine(to: p(0.88, 0.76))
+        path.addQuadCurve(to: p(0.74, 0.62), control: p(0.8, 0.72))
+        path.addLine(to: p(0.74, 0.5))
+        path.addCurve(to: p(0.5, 0.14), control1: p(0.74, 0.28), control2: p(0.66, 0.14))
+        path.closeSubpath()
+        ctx.fill(path, with: fill)
+        ctx.fill(circlePath(p(0.5, 0.1), w * 0.07), with: fill)
+        ctx.fill(circlePath(p(0.5, 0.84), w * 0.09), with: fill)
+        ctx.stroke(line(p(0.36, 0.34), p(0.33, 0.52)), with: .color(Color.white.opacity(0.45)), style: round(w * 0.06))
+    case .MAIL:
+        // Android 1.1 "Contact us": envelope with its flap
+        ctx.fill(roundRectPath(p(0.1, 0.22), sz(0.8, 0.56), w * 0.08), with: fill)
+        ctx.stroke(polyline([p(0.14, 0.28), p(0.5, 0.56), p(0.86, 0.28)]), with: shade, style: round(w * 0.07))
     }
 }

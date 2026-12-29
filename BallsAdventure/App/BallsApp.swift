@@ -18,6 +18,8 @@ final class AppGraph {
     /// Rewarded-ad seam. Grants instantly until a real ad network is plugged into `Ads.rewarded`.
     var ads: RewardedAdGateway { Ads.rewarded }
     let controller: GameController
+    /// Android 1.1 reminders: notification permission and the queued local notifications.
+    let reminders = ReminderCenter()
     /// Bumped when the app goes to the background so an active game can show its pause menu.
     var pauseSignal = 0
 
@@ -31,6 +33,8 @@ final class AppGraph {
         haptics = Haptics()
         controller = GameController(sound: sound, haptics: haptics)
         applySettings(settings.state)
+        // a one-day ball that ran out while the app was closed falls back to the default ball
+        progress.expireRentals()
         controller.ballId = progress.state.selectedBall
     }
 
@@ -41,7 +45,42 @@ final class AppGraph {
         music.volume = s.musicVolume
         haptics.enabled = s.hapticsOn
         controller.world.sensitivity = s.sensitivity
-        controller.quality = s.quality
+        controller.world.ballSpeed = Settings.ballSpeedFactors[s.ballSpeed.coerceIn(0, 2)]
+        // Android 1.1 dropped the Graphics setting and always adjusts quality by itself. The stored
+        // value is kept as it is but no longer used.
+        controller.quality = 0
+    }
+
+    /// Android 1.1: on the first Home or Onboarding screen, ask once for notification permission
+    /// (700 ms after the screen shows) when notifications are on and the system has not been asked.
+    func promptNotificationsOnce() {
+        guard !settings.state.notifPrompted else { return }
+        updateSettings { $0.notifPrompted = true }
+        guard settings.state.notifications else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            await reminders.refreshStatus()
+            if reminders.status == .notDetermined { await reminders.requestPermission() }
+        }
+    }
+
+    /// The Notifications tile in Settings. On while allowed: turns them off. Otherwise turns them
+    /// on, asking for permission, or opening iPhone Settings if permission was refused before.
+    func toggleNotifications() {
+        if settings.state.notifications && reminders.systemAllowed {
+            updateSettings { $0.notifications = false }
+            reminders.cancelAll()
+            return
+        }
+        updateSettings { $0.notifications = true }
+        Task { @MainActor in
+            await reminders.refreshStatus()
+            switch reminders.status {
+            case .notDetermined: await reminders.requestPermission()
+            case .denied: reminders.openSystemSettings()
+            default: break
+            }
+        }
     }
 
     /// `g.settings.update { it.copy(...) }; g.applySettings(g.settings.state.value)`.

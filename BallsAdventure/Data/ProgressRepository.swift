@@ -21,10 +21,50 @@ struct Progress: Equatable {
     var currentLevel: Int = 1
     /// Bumps on every change (Compose needed it; harmless here).
     var version: Int = 0
+    /// Android 1.1: ball id -> rental expiry (epoch ms). Coins or an ad rent a ball for one day.
+    var ballRentals: [Int: Int64] = [:]
+    /// Android 1.1: daily reward streak and the epoch day it was last claimed.
+    var dailyStreak: Int = 0
+    var lastDailyDay: Int64 = 0
+    /// Android 1.1: chapters (0-based, 100 levels each) whose star chest was opened.
+    var openedChests: [Int] = []
+
+    static let RENTAL_MS: Int64 = 86_400_000
+    static let DAILY_REWARDS: [Int] = [50, 75, 100, 150, 200, 300, 500]
+    static let CHEST_STARS = 180
+    static var chapters: Int { (LevelGenerator.MAX_LEVEL + 99) / 100 }
+    static func chestReward(_ chapter: Int) -> Int { Swift.min(1000 + 250 * chapter, 3000) }
 
     func isLevelUnlocked(_ n: Int) -> Bool { n <= highestUnlocked || adUnlocked.contains(n) }
-    func isBallUnlocked(_ id: Int) -> Bool { id == 0 || (unlockedBalls &>> Int64(id)) & 1 == 1 }
-    var unlockedBallCount: Int { unlockedBalls.nonzeroBitCount }
+    /// Owned forever: ball 0, balls unlocked by an older iOS build, or (Android 1.1) its unlock level cleared.
+    func isBallUnlocked(_ id: Int) -> Bool {
+        if id == 0 || (id >= 0 && id < 64 && (unlockedBalls &>> Int64(id)) & 1 == 1) { return true }
+        guard id >= 0 && id < BallCatalog.count else { return false }
+        let l = BallCatalog.unlockLevel[id]
+        if l == 0 { return true }
+        if l > LevelGenerator.MAX_LEVEL { return false }
+        return highestUnlocked > l || starsFor(l) > 0
+    }
+    var unlockedBallCount: Int { (0..<BallCatalog.count).filter { isBallUnlocked($0) }.count }
+    /// Milliseconds left on a rental, 0 when none (or when the clock was moved back more than a day).
+    func rentalLeft(_ id: Int, _ nowMs: Int64) -> Int64 {
+        guard let exp = ballRentals[id] else { return 0 }
+        let left = exp - nowMs
+        return left >= 1 && left < Progress.RENTAL_MS + 1 ? left : 0
+    }
+    func isBallUsable(_ id: Int, _ nowMs: Int64) -> Bool { isBallUnlocked(id) || rentalLeft(id, nowMs) > 0 }
+    /// Daily reward day (1..7) claimable on [today], 0 when already claimed today.
+    func dailyDay(_ today: Int64) -> Int {
+        if lastDailyDay == today { return 0 }
+        if lastDailyDay == today - 1 { return dailyStreak % 7 + 1 }
+        return 1
+    }
+    func chapterStars(_ chapter: Int) -> Int {
+        var t = 0
+        for n in (chapter * 100 + 1)...(chapter * 100 + 100) { t += starsFor(n) }
+        return t
+    }
+    func canOpenChest(_ chapter: Int) -> Bool { !openedChests.contains(chapter) && chapterStars(chapter) >= Progress.CHEST_STARS }
     func starsFor(_ n: Int) -> Int { n >= 1 && n <= LevelGenerator.MAX_LEVEL ? Int(stars[n]) : 0 }
     var totalStars: Int { stars.reduce(0) { $0 + Int($1) } }
 
@@ -77,8 +117,21 @@ final class ProgressRepository {
             coins: prefs.int("coins", 0),
             selectedBall: prefs.int("selectedBall", 0),
             unlockedBalls: balls,
-            currentLevel: prefs.int("currentLevel", 1).coerceIn(1, LevelGenerator.MAX_LEVEL)
+            currentLevel: prefs.int("currentLevel", 1).coerceIn(1, LevelGenerator.MAX_LEVEL),
+            ballRentals: decodeRentals(prefs.string("ballRentals", "")),
+            dailyStreak: Swift.max(0, prefs.int("dailyStreak", 0)),
+            lastDailyDay: prefs.long("lastDailyDay", 0),
+            openedChests: prefs.string("openedChests", "").split(separator: ",").compactMap { Int($0) }
         )
+    }
+
+    private static func decodeRentals(_ str: String) -> [Int: Int64] {
+        var r: [Int: Int64] = [:]
+        for part in str.split(separator: ",") {
+            let kv = part.split(separator: ":")
+            if kv.count == 2, let id = Int(kv[0]), let exp = Int64(kv[1]), id >= 0 && id < BallCatalog.count { r[id] = exp }
+        }
+        return r
     }
 
     private func save(_ p: Progress) {
@@ -93,7 +146,14 @@ final class ProgressRepository {
         prefs.set("selectedBall", p.selectedBall)
         prefs.set("unlockedBallsL", p.unlockedBalls)
         prefs.set("currentLevel", p.currentLevel)
+        prefs.set("ballRentals", p.ballRentals.keys.sorted().map { "\($0):\(p.ballRentals[$0]!)" }.joined(separator: ","))
+        prefs.set("dailyStreak", p.dailyStreak)
+        prefs.set("lastDailyDay", p.lastDailyDay)
+        prefs.set("openedChests", p.openedChests.map { String($0) }.joined(separator: ","))
     }
+
+    static func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded(.down)) }
+    static func today() -> Int64 { Int64(Days.epochDay()) }
 
     private static func adding(_ list: [Int], _ n: Int) -> [Int] { list.contains(n) ? list : list + [n] }
 
@@ -113,7 +173,67 @@ final class ProgressRepository {
     func unlockLevel(_ n: Int) { let p = state; if !p.isLevelUnlocked(n) { save(p.copy(adUnlocked: Self.adding(p.adUnlocked, n))) } }
     func setCurrentLevel(_ n: Int) { let p = state; save(p.copy(currentLevel: n.coerceIn(1, LevelGenerator.MAX_LEVEL))) }
     func unlockBall(_ id: Int) { let p = state; save(p.copy(unlockedBalls: p.unlockedBalls | (Int64(1) &<< Int64(id)))) }
-    func selectBall(_ id: Int) { let p = state; if p.isBallUnlocked(id) { save(p.copy(selectedBall: id)) } }
+    func selectBall(_ id: Int, nowMs: Int64 = ProgressRepository.nowMs()) {
+        let p = state
+        if p.isBallUsable(id, nowMs) && p.selectedBall != id { save(p.copy(selectedBall: id)) }
+    }
+
+    /// One-day rental (the reward of the store's ad).
+    func rentBall(_ id: Int, nowMs: Int64 = ProgressRepository.nowMs()) {
+        var p = state
+        guard id >= 0 && id < BallCatalog.count, !p.isBallUnlocked(id) else { return }
+        p.ballRentals[id] = nowMs + Progress.RENTAL_MS
+        save(p)
+    }
+
+    /// Spends coins on a one-day rental. False when there are not enough coins.
+    @discardableResult
+    func buyBall(_ id: Int, nowMs: Int64 = ProgressRepository.nowMs()) -> Bool {
+        var p = state
+        guard id >= 0 && id < BallCatalog.count, !p.isBallUnlocked(id) else { return false }
+        let price = BallCatalog[id].rarity.price
+        guard p.coins >= price else { return false }
+        p.coins -= price
+        p.ballRentals[id] = nowMs + Progress.RENTAL_MS
+        save(p)
+        return true
+    }
+
+    /// Drops expired rentals; falls back to ball 0 when the selected ball is no longer usable.
+    func expireRentals(nowMs: Int64 = ProgressRepository.nowMs()) {
+        var p = state
+        let keep = p.ballRentals.filter { !p.isBallUnlocked($0.key) && p.rentalLeft($0.key, nowMs) > 0 }
+        var changed = keep.count != p.ballRentals.count
+        p.ballRentals = keep
+        if !p.isBallUsable(p.selectedBall, nowMs) { p.selectedBall = 0; changed = true }
+        if changed { save(p) }
+    }
+
+    /// Claims today's daily reward. Returns the coins granted (0 if already claimed).
+    @discardableResult
+    func claimDaily(today: Int64 = ProgressRepository.today()) -> Int {
+        var p = state
+        let day = p.dailyDay(today)
+        if day == 0 { return 0 }
+        let reward = Progress.DAILY_REWARDS[day - 1]
+        p.dailyStreak = p.lastDailyDay == today - 1 ? p.dailyStreak + 1 : 1
+        p.lastDailyDay = today
+        p.coins += reward
+        save(p)
+        return reward
+    }
+
+    /// Opens a chapter's star chest. Returns the coins granted (0 if locked or already open).
+    @discardableResult
+    func openChest(_ chapter: Int) -> Int {
+        var p = state
+        guard chapter >= 0 && chapter < Progress.chapters, p.canOpenChest(chapter) else { return 0 }
+        let reward = Progress.chestReward(chapter)
+        p.coins += reward
+        p.openedChests.append(chapter)
+        save(p)
+        return reward
+    }
 
     /// Skipping a level through an ad unlocks the next one without stars.
     func skipLevel(_ n: Int) {

@@ -2,7 +2,7 @@ import Foundation
 
 // Port of Kotlin `engine/Palette.kt`.
 
-/// Time-of-day lighting set; one per chapter of 100 levels.
+/// Time-of-day lighting set; one per chapter of 100 levels (Android 1.1: eight worlds, values from the 1.1 build).
 /// Colours are `SIMD3<Float>` so `pal.water[0]` (Kotlin FloatArray indexing) and `.x` both work.
 final class Palette {
     let name: String
@@ -36,9 +36,9 @@ final class Palette {
         Palette(
             "Morning Lagoon",
             horizon: c(1.0, 0.95, 0.70), zenith: c(0.36, 0.64, 0.95),
-            sunColor: c(1.15, 1.04, 0.84), sunDir: c(-0.45, 0.62, -0.65),
-            skyAmb: c(0.52, 0.60, 0.68), groundAmb: c(0.38, 0.40, 0.30),
-            fog: c(0.93, 0.93, 0.76), fogDensity: 0.0044,
+            sunColor: c(1.15, 1.04, 0.84), sunDir: c(-0.35, 0.84, -0.48),
+            skyAmb: c(0.52, 0.60, 0.68), groundAmb: c(0.40, 0.40, 0.30),
+            fog: c(0.97, 0.93, 0.76), fogDensity: 0.0052,
             water: c(0.30, 0.60, 0.52), waterDeep: c(0.08, 0.30, 0.30), clouds: 0.85
         ),
         Palette(
@@ -60,10 +60,42 @@ final class Palette {
         Palette(
             "Misty Dawn",
             horizon: c(0.82, 0.87, 0.83), zenith: c(0.58, 0.70, 0.77),
-            sunColor: c(0.92, 0.9, 0.84), sunDir: c(0.5, 0.42, -0.6),
+            sunColor: c(0.92, 0.9, 0.84), sunDir: c(0.45, 0.62, -0.6),
             skyAmb: c(0.62, 0.66, 0.66), groundAmb: c(0.42, 0.45, 0.42),
             fog: c(0.83, 0.88, 0.85), fogDensity: 0.0085,
             water: c(0.40, 0.54, 0.52), waterDeep: c(0.20, 0.30, 0.32), clouds: 0.5
+        ),
+        Palette(
+            "Snowy Peaks",
+            horizon: c(0.86, 0.92, 0.98), zenith: c(0.40, 0.60, 0.90),
+            sunColor: c(1.05, 1.03, 1.0), sunDir: c(0.35, 0.55, -0.7),
+            skyAmb: c(0.62, 0.70, 0.82), groundAmb: c(0.58, 0.62, 0.68),
+            fog: c(0.88, 0.92, 0.97), fogDensity: 0.0056,
+            water: c(0.34, 0.56, 0.70), waterDeep: c(0.08, 0.22, 0.38), clouds: 0.6
+        ),
+        Palette(
+            "Desert Oasis",
+            horizon: c(1.0, 0.86, 0.62), zenith: c(0.30, 0.56, 0.92),
+            sunColor: c(1.2, 1.05, 0.86), sunDir: c(-0.2, 0.8, -0.55),
+            skyAmb: c(0.62, 0.58, 0.52), groundAmb: c(0.56, 0.43, 0.29),
+            fog: c(0.98, 0.86, 0.66), fogDensity: 0.0048,
+            water: c(0.16, 0.66, 0.62), waterDeep: c(0.03, 0.32, 0.36), clouds: 0.25
+        ),
+        Palette(
+            "Lantern Night",
+            horizon: c(0.20, 0.24, 0.46), zenith: c(0.03, 0.05, 0.15),
+            sunColor: c(0.62, 0.68, 0.95), sunDir: c(0.4, 0.5, -0.75),
+            skyAmb: c(0.30, 0.33, 0.52), groundAmb: c(0.16, 0.15, 0.22),
+            fog: c(0.11, 0.14, 0.28), fogDensity: 0.006,
+            water: c(0.08, 0.14, 0.28), waterDeep: c(0.02, 0.04, 0.11), clouds: 0.35
+        ),
+        Palette(
+            "Candy Land",
+            horizon: c(1.0, 0.83, 0.91), zenith: c(0.60, 0.68, 1.0),
+            sunColor: c(1.12, 1.03, 1.03), sunDir: c(0.3, 0.75, -0.55),
+            skyAmb: c(0.72, 0.63, 0.76), groundAmb: c(0.56, 0.46, 0.53),
+            fog: c(1.0, 0.87, 0.94), fogDensity: 0.0045,
+            water: c(0.92, 0.56, 0.74), waterDeep: c(0.60, 0.24, 0.46), clouds: 0.8
         ),
     ]
 }

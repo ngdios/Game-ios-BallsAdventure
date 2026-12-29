@@ -36,6 +36,13 @@ enum AdCopy {
         Ads.usesRealAds ? "Watch a short video to unlock level \(level)?" : "Unlock level \(level) for free?"
     }
 
+    /// Store: the one-day ad rental (Android 1.1).
+    static var rentBall: String { Ads.usesRealAds ? "WATCH AD · 1 DAY" : "FREE FOR 1 DAY" }
+
+    static func rentBallMessage(_ name: String) -> String {
+        Ads.usesRealAds ? "Watch a short video to use \(name) for one day?" : "Use \(name) for one day for free?"
+    }
+
     static func unlockBallMessage(_ name: String) -> String {
         Ads.usesRealAds ? "Watch a short video to unlock \(name)?" : "Unlock \(name) for free?"
     }

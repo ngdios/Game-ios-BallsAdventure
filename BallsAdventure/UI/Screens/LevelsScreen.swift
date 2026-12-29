@@ -10,6 +10,7 @@ struct LevelsScreen: View {
     @Environment(AppGraph.self) private var g
     @State private var askUnlock: Int?
     @State private var justUnlocked = -1
+    @State private var chestChapter: Int?
 
     init(_ nav: Navigator) { self.nav = nav }
 
@@ -34,13 +35,18 @@ struct LevelsScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         RoundButton(mapMode ? .GRID : .MAP, { g.updateSettings { $0.levelsMap.toggle() } }, size: 46, color: .BLUE)
                         Spacer().frame(width: 8)
+                        ChestButton(ready: readyChest(progress) != nil) {
+                            chestChapter = readyChest(progress) ?? (current - 1) / PER_CHAPTER
+                        }
+                        Spacer().frame(width: 8)
                         StarCounter(stars: progress.totalStars)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(LinearGradient(colors: [Color(argb: 0xCC0B3330), Color(argb: 0x000B3330)], startPoint: .top, endPoint: .bottom))
                     if !mapMode {
-                        LevelGrid(progress: progress, current: current, justUnlocked: justUnlocked, onLevel: onLevel)
+                        LevelGrid(progress: progress, current: current, justUnlocked: justUnlocked, onLevel: onLevel,
+                                  onChest: { chestChapter = $0 })
                     } else {
                         Spacer(minLength: 0)
                     }
@@ -73,6 +79,11 @@ struct LevelsScreen: View {
                         .background(shape.fill(LinearGradient(colors: [GameColors.WoodLight, GameColors.Wood], startPoint: .top, endPoint: .bottom)))
                         .overlay(shape.strokeBorder(GameColors.WoodDark, lineWidth: 3))
                 }
+
+                StarChestDialog(visible: chestChapter != nil, chapter: chestChapter ?? 0, progress: progress, onOpen: {
+                    if let c = chestChapter, g.progress.openChest(c) > 0 { g.playUnlock() }
+                    chestChapter = nil
+                }, onDismiss: { chestChapter = nil })
             }
             .onAppear {
                 // open scrolled to the current level (Compose initialFirstVisibleItemIndex)
@@ -82,6 +93,11 @@ struct LevelsScreen: View {
                 DispatchQueue.main.async { scrollToCurrent(proxy, current, m, initial: true) }
             }
         }
+    }
+
+    /// First chapter whose chest is ready to open.
+    private func readyChest(_ p: Progress) -> Int? {
+        (0..<Progress.chapters).first { p.canOpenChest($0) }
     }
 
     private func onLevel(_ n: Int) {
@@ -128,6 +144,7 @@ private struct LevelGrid: View {
     let current: Int
     let justUnlocked: Int
     let onLevel: (Int) -> Void
+    let onChest: (Int) -> Void
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
@@ -140,7 +157,8 @@ private struct LevelGrid: View {
                                 .id(GridId.tile(n))
                         }
                     } header: {
-                        ChapterHeader(c: c).id(GridId.header(c))
+                        ChapterHeader(c: c, chestReady: progress.canOpenChest(c), chestOpened: progress.openedChests.contains(c),
+                                      onChest: { onChest(c) }).id(GridId.header(c))
                     }
                 }
             }
@@ -153,6 +171,10 @@ private struct LevelGrid: View {
 
 private struct ChapterHeader: View {
     let c: Int
+    let chestReady: Bool
+    let chestOpened: Bool
+    let onChest: () -> Void
+    @Environment(AppGraph.self) private var g
     var body: some View {
         let pal = Palette.all[c % Palette.all.count]
         let from = c * PER_CHAPTER + 1
@@ -170,6 +192,12 @@ private struct ChapterHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             GameText("\(from)-\(from + PER_CHAPTER - 1)", size: 14, color: Color(argb: 0xFFBFE3D3), maxLines: 1)
+            Spacer().frame(width: 8)
+            Pressable(label: "Star chest", action: { g.click(); onChest() }) { _ in
+                GameIcon(.CHEST, size: 34)
+                    .opacity(chestOpened ? 0.4 : 1)
+                    .pulseScale(0.9, 1.12, period: 700, enabled: chestReady)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -543,5 +571,31 @@ private struct MapNode: View {
         }
         .frame(width: size + 40, height: size + 34)
         .onChange(of: celebrate, initial: true) { _, c in if c { pop += 1 } }
+    }
+}
+
+/// Top-bar star chest button; glows when a chest is ready.
+private struct ChestButton: View {
+    let ready: Bool
+    let onClick: () -> Void
+    @Environment(AppGraph.self) private var g
+
+    var body: some View {
+        Pressable(label: "Star chest", action: { g.click(); onClick() }) { pressed in
+            ZStack {
+                Circle().fill(LinearGradient(colors: [GameColors.WoodLight, GameColors.Wood], startPoint: .top, endPoint: .bottom))
+                Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 2)
+                GameIcon(.CHEST, size: 30)
+                if ready {
+                    Circle().fill(GameColors.Sun)
+                        .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
+                        .frame(width: 14, height: 14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
+            }
+            .frame(width: 46, height: 46)
+            .scaleEffect(pressed ? 0.92 : 1)
+            .pulseScale(0.94, 1.08, period: 700, enabled: ready)
+        }
     }
 }

@@ -65,6 +65,10 @@ class Piece {
     /// Ball must not be slowed by braking here (ramps).
     func forceSpeed(_ s: Float) -> Bool { false }
     func halfWidth(_ s: Float) -> Float { width * 0.5 }
+    /// Traction for steering and braking (1 = planks, lower = slippery ice). Android 1.1.
+    var grip: Float { 1 }
+    /// Slope of the deck surface along s on top of the track slope (dunes). Android 1.1.
+    func deckSlope(_ s: Float) -> Float { 0 }
 
     /// Height offset of the deck above the centerline at (s, u), or NaN where there is no deck.
     func surface(_ s: Float, _ u: Float, _ t: Float) -> Float { abs(u) <= width * 0.5 ? 0 : .nan }

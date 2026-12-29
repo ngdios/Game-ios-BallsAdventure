@@ -42,27 +42,52 @@ final class GameInput {
     private var touching = false
     private var dyRel: Float = 0
     private var downEvents = 0
+    /// Android 1.1: downward pull of vertical-dominant drags (never below 0) and swipe-ups since the last frame.
+    private var pull: Float = 0
+    private var upSwipes = 0
+    private var anchorY: Float = 0
+    private var anchorMs: Double = 0
     var screenW: Float = 720
     var screenH: Float = 1600
+    /// Swipe-up detection (points / ms): rise of [swipeRise] within [swipeWindowMs]; dropping more than [swipeSlack] restarts it.
+    let swipeRise: Float = 36
+    let swipeSlack: Float = 12
+    let swipeWindowMs: Double = 350
 
     init() {}
 
-    func down() { lock.lock(); touching = true; dyRel = 0; downEvents += 1; lock.unlock() }
+    func down(_ y: Float = 0, _ ms: Double = 0) {
+        lock.lock(); touching = true; dyRel = 0; pull = 0; downEvents += 1; anchorY = y; anchorMs = ms; lock.unlock()
+    }
+    /// Classic (Android 1.0) form: x delta and the vertical distance from the touch-down point.
     func move(_ ddx: Float, _ dyFromStart: Float) { lock.lock(); dx += ddx; dyRel = dyFromStart; lock.unlock() }
-    func up() { lock.lock(); touching = false; dyRel = 0; lock.unlock() }
+    /// Android 1.1 form: x/y deltas of this move, the absolute y and the event time in ms.
+    func move(_ ddx: Float, _ ddy: Float, y: Float, ms: Double, dyFromStart: Float) {
+        lock.lock()
+        dx += ddx
+        dyRel = dyFromStart
+        if abs(ddy) > abs(ddx) * 1.5 { pull = Swift.max(0, pull + ddy) }
+        if y > anchorY + swipeSlack || ms - anchorMs > swipeWindowMs { anchorY = y; anchorMs = ms }
+        else if anchorY - y > swipeRise { upSwipes += 1; anchorY = y; anchorMs = ms }
+        lock.unlock()
+    }
+    func up() { lock.lock(); touching = false; dyRel = 0; pull = 0; lock.unlock() }
 
     final class Snapshot {
         var dx: Float = 0
         var touching = false
         var dyRel: Float = 0
         var downs = 0
+        var pull: Float = 0
+        var upSwipes = 0
         init() {}
     }
 
     func consume(_ out: Snapshot) {
         lock.lock()
         out.dx = dx; out.touching = touching; out.dyRel = dyRel; out.downs = downEvents
-        dx = 0; downEvents = 0
+        out.pull = pull; out.upSwipes = upSwipes
+        dx = 0; downEvents = 0; upSwipes = 0
         lock.unlock()
     }
 }
@@ -75,6 +100,14 @@ final class GameWorld {
     private(set) var time: Float = 0
     private(set) var stateTime: Float = 0
     var sensitivity: Float = 1
+    /// Android 1.0 controls (always rolling, drag down/up to slow/speed). The physics goldens replay these;
+    /// the game uses Android 1.1: hold to roll, let go to stop, pull down to roll back, swipe up to jump.
+    var classicControls = false
+    /// Android 1.1 "Ball speed": 0.75 slow, 1 medium, 1.25 fast.
+    var ballSpeed: Float = 1
+    /// Android 1.1 jump: vertical speed and the input buffer (a swipe just before landing still jumps).
+    static let JUMP_VY: Float = 6.2
+    static let JUMP_BUFFER: Float = 0.15
     var effects: EffectSink?
     let input = GameInput()
     private let snap = GameInput.Snapshot()
@@ -86,6 +119,9 @@ final class GameWorld {
     private var splashed = false
     private var lateralInput: Float = 0
     private var speedFactor: Float = 1
+    private(set) var holding = false
+    private(set) var rollingBack = false
+    private var jumpBuffer: Float = 0
     private var rollTimer: Float = 0
     private(set) var lastStars = 0
 
@@ -130,6 +166,7 @@ final class GameWorld {
         ball.s = s; ball.u = 0
         ball.vs = 0; ball.vCtrl = 0; ball.vPush = 0; ball.vy = 0
         ball.grounded = true; ball.boost = 0; ball.hitCooldown = 0
+        jumpBuffer = 0
         let sy = l.surfaceY(s, 0, time)
         ball.y = (sy.isNaN ? l.track.y(s) : sy) + Phys.R
         lastSafeS = s
@@ -187,13 +224,19 @@ final class GameWorld {
         let metresPerScreen = 6.2 * sensitivity
         lateralInput = snap.touching && dtTotal > 0
             ? (snap.dx / input.screenW * metresPerScreen / dtTotal).coerceIn(-Phys.LAT_MAX, Phys.LAT_MAX) : 0
-        let dead = input.screenH * 0.04
-        let range = input.screenH * 0.12
-        let dyr = snap.dyRel
-        if !snap.touching { speedFactor = 1 }
-        else if dyr > dead { speedFactor = 1 - 0.45 * ((dyr - dead) / range).coerceIn(0, 1) }
-        else if dyr < -dead { speedFactor = 1 + 0.15 * ((-dyr - dead) / range).coerceIn(0, 1) }
-        else { speedFactor = 1 }
+        if classicControls {
+            let dead = input.screenH * 0.04
+            let range = input.screenH * 0.12
+            let dyr = snap.dyRel
+            if !snap.touching { speedFactor = 1 }
+            else if dyr > dead { speedFactor = 1 - 0.45 * ((dyr - dead) / range).coerceIn(0, 1) }
+            else if dyr < -dead { speedFactor = 1 + 0.15 * ((-dyr - dead) / range).coerceIn(0, 1) }
+            else { speedFactor = 1 }
+        } else {
+            holding = snap.touching
+            rollingBack = snap.touching && snap.pull > input.screenH * 0.07
+            if snap.upSwipes > 0 && state == .PLAYING { jumpBuffer = GameWorld.JUMP_BUFFER }
+        }
         let steps = Swift.max(1, Kt.toInt((dtTotal / (Float(1) / Float(120))).rounded(.up)))
         let dt = dtTotal / Float(steps)
         for _ in 0..<steps { step(l, dt) }
@@ -224,29 +267,36 @@ final class GameWorld {
         }
         if b.hitCooldown > 0 { b.hitCooldown -= dt }
         if b.boost > 0 { b.boost -= dt }
-        // forward speed
-        let target: Float
-        switch state {
-        case .PLAYING: target = l.speed * speedFactor * (b.boost > 0 ? 1.45 : 1)
-        case .WON: target = 0
-        default: target = b.vs * 0.98
+        if classicControls {
+            // forward speed
+            let target: Float
+            switch state {
+            case .PLAYING: target = l.speed * speedFactor * (b.boost > 0 ? 1.45 : 1)
+            case .WON: target = 0
+            default: target = b.vs * 0.98
+            }
+            let accel: Float = target > b.vs ? 7 : 9
+            b.vs += (target - b.vs).coerceIn(-accel * dt, accel * dt)
+            if state == .PLAYING && p.forceSpeed(b.s) { b.vs = Kt.max(b.vs, l.speed) }
+            if b.grounded && state != .FALLING { b.vs -= tr.slope(b.s) * Phys.G * 0.15 * dt }
+        } else {
+            forwardSpeedV11(l, p, dt)
         }
-        let accel: Float = target > b.vs ? 7 : 9
-        b.vs += (target - b.vs).coerceIn(-accel * dt, accel * dt)
-        if state == .PLAYING && p.forceSpeed(b.s) { b.vs = Kt.max(b.vs, l.speed) }
-        if b.grounded && state != .FALLING { b.vs -= tr.slope(b.s) * Phys.G * 0.15 * dt }
 
         // lateral
+        let grip: Float = classicControls || !b.grounded ? 1 : p.grip
         if state == .PLAYING {
-            let k = 1 - Kt.exp(-22 * dt)
+            let k = 1 - Kt.exp(-22 * grip * dt)
             b.vCtrl += (lateralInput - b.vCtrl) * k
         } else { b.vCtrl *= Kt.exp(-4 * dt) }
-        b.vPush *= Kt.exp(-2.6 * dt)
+        b.vPush *= Kt.exp(-2.6 * grip * dt)
         if b.grounded {
             // centrifugal push on curves
             b.pushU(-b.vs * b.vs * tr.curvature(b.s) * 0.5 * dt)
         }
         if state != .FALLING { p.update(b, time, dt, pieceEvents) }
+        // lantern bridges keep going dark after the ball has left them
+        for pc in l.lanterns where pc !== p { pc.tick(time) }
         // keep collapse pieces ticking even after passing
         b.u += (b.vCtrl + b.vPush) * dt
         let prevS = b.s
@@ -343,6 +393,42 @@ final class GameWorld {
                     setState(.FAILED)
                     listener.onFail()
                 }
+            }
+        }
+    }
+
+    /// Android 1.1 forward speed (decoded from the 1.1 build): hold to roll, let go to stop, pull to roll back.
+    private func forwardSpeedV11(_ l: Level, _ p: Piece, _ dt: Float) {
+        let b = ball
+        let tr = l.track
+        let playing = state == .PLAYING
+        let stopped = playing && !holding
+        // in the air the ball keeps its speed while stopping or rolling back
+        if !((stopped || rollingBack) && !b.grounded) {
+            let target: Float
+            switch state {
+            case .PLAYING:
+                if rollingBack { target = -l.speed * ballSpeed * 0.6 }
+                else if holding { target = l.speed * ballSpeed * (b.boost > 0 ? 1.45 : 1) }
+                else { target = 0 }
+            case .WON: target = 0
+            default: target = b.vs * 0.98
+            }
+            // slippery pieces (ice) brake and reverse much more slowly
+            let grip = p.grip
+            let accel: Float = (stopped || rollingBack) ? 14 * grip : (target > b.vs ? 7 : 9 * grip)
+            b.vs += (target - b.vs).coerceIn(-accel * dt, accel * dt)
+        }
+        if playing && holding && !rollingBack && p.forceSpeed(b.s) { b.vs = Kt.max(b.vs, l.speed) }
+        // gravity along slopes, except while parked (the ball stays put when you let go)
+        if b.grounded && state != .FALLING && !stopped { b.vs -= tr.slope(b.s) * Phys.G * 0.15 * dt }
+        if jumpBuffer > 0 {
+            jumpBuffer -= dt
+            if playing && b.grounded {
+                jumpBuffer = 0
+                b.grounded = false
+                b.vy = GameWorld.JUMP_VY
+                listener.onJump()
             }
         }
     }

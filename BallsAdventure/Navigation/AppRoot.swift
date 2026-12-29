@@ -62,7 +62,7 @@ struct AppRoot: View {
             ZStack {
                 GameColors.LagoonDeep.ignoresSafeArea()
                 // Android MainActivity: MSAA only on the High quality setting (read once at start-up).
-                GameSurfaceView(controller: g.controller, active: worldActive, msaa: g.settings.state.quality == 2)
+                GameSurfaceView(controller: g.controller, active: worldActive, msaa: false)
                     .ignoresSafeArea()
                 screen(shown)
                     .id(shown.contentKey)

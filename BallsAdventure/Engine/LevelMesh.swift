@@ -152,6 +152,12 @@ final class LevelMesh {
         else if let pu = p as? PusherPiece { pusher(pu) }
         else if let b = p as? BarrelPiece { barrels(b) }
         else if let c = p as? CollapsePiece { collapse(c) }
+        // Android 1.1 pieces
+        else if let j = p as? JumpPadPiece { jumpPad(j) }
+        else if let i = p as? IcePiece { ice(i) }
+        else if let d = p as? DunePiece { dunes(d) }
+        else if let l = p as? LanternPiece { lanternBridge(l) }
+        else if let g = p as? GumdropPiece { gumdrops(g) }
     }
 
     private let plankStep: Float = 0.32
@@ -181,7 +187,7 @@ final class LevelMesh {
 
     private func plank(_ b: MeshBuilder, _ p: Piece, _ s: Float, _ u0: Float, _ u1: Float) {
         let yaw = tr.yaw(s)
-        let slope = tr.slope(s)
+        let slope = tr.slope(s) + p.deckSlope(s)
         let fx = sin(yaw), fz = -cos(yaw)
         let rx = cos(yaw), rz = sin(yaw)
         // tangent with slope
@@ -800,6 +806,157 @@ final class LevelMesh {
                 let shake: Float = (p.dropStart[i] >= 0 && d == 0) ? Kt.sin(p.time * 60) * 0.015 : 0
                 Matrix.translateM(&m, base, shake, -0.5 * 9 * d * d, 0)
                 if d > 0 { Matrix.rotateM(&m, spin * d, 1, 0, 0.3) }
+                return true
+            })
+        }
+    }
+
+    // ---- Android 1.1 world obstacles --------------------------------------------------------------
+
+    private func jumpPad(_ p: JumpPadPiece) {
+        let b = mb(.BOUNCE)
+        let c = (p.padS0 + p.padS1) * 0.5
+        let hw = p.padW * 0.5
+        b.color(1, 1, 1)
+        atFrame(b, c, 0, 0.05)
+        b.box(hw, 0.05, JumpPadPiece.PAD_LEN * 0.5)
+        let m = mb(.METAL); m.color(1, 1, 1)
+        atFrame(m, c, 0, 0.0)
+        m.bevelBox(hw + 0.12, 0.05, JumpPadPiece.PAD_LEN * 0.5 + 0.12, 0.03)
+        // glowing chevrons pointing over the gap
+        let g = mb(.GLOW); g.color(0.4, 1, 0.55)
+        for k in 0..<2 {
+            let ss = p.padS0 + 0.3 + Float(k) * 0.5
+            for side: Float in [-1, 1] {
+                atFrame(g, ss, side * hw * 0.45, 0.11).rotate(side * 35, 0, 1, 0)
+                g.box(hw * 0.5, 0.012, 0.05)
+            }
+        }
+        for side: Float in [-1, 1] { atFrame(g, c, side * (hw + 0.16), 0.05); g.box(0.03, 0.03, JumpPadPiece.PAD_LEN * 0.5) }
+    }
+
+    private func ice(_ p: IcePiece) {
+        let b = mb(.PAINT)
+        b.identity()
+        b.color(0.78, 0.92, 1.05)
+        let hw = p.width * 0.46
+        let n = Swift.max(2, Kt.toInt((p.sheetS1 - p.sheetS0) / 0.5))
+        var prevL = -1, prevR = -1
+        for i in 0...n {
+            let ss = p.sheetS0 + (p.sheetS1 - p.sheetS0) * Float(i) / Float(n)
+            let l = worldAt(ss, -hw, 0.012)
+            let li = b.vert(l.x, l.y, l.z, 0, 1, 0, 0, Float(i) * 0.3)
+            let r = worldAt(ss, hw, 0.012)
+            let ri = b.vert(r.x, r.y, r.z, 0, 1, 0, 1, Float(i) * 0.3)
+            if prevL >= 0 { b.quad(prevL, prevR, ri, li) }
+            prevL = li; prevR = ri
+        }
+        // snow drifts along both edges
+        let snow = mb(.PAINT)
+        var ss = p.s0 + 0.4
+        while ss < p.s1 - 0.3 {
+            for side: Float in [-1, 1] where rng.next() < 0.8 {
+                let sz = 0.14 + rng.next() * 0.16
+                snow.color(1.08, 1.1, 1.14)
+                atFrame(snow, ss + rng.next() * 0.4, side * (p.width * 0.5 - 0.05), -0.02).scale(1.6, 0.6, 1.2)
+                snow.sphere(sz, 8, 5)
+            }
+            ss += 0.9
+        }
+    }
+
+    private func dunes(_ p: DunePiece) {
+        let sand = mb(.PAINT)
+        var ss = p.s0 + 0.5
+        while ss < p.s1 - 0.4 {
+            for side: Float in [-1, 1] where rng.next() < 0.85 {
+                let sz = 0.18 + rng.next() * 0.2
+                sand.color(0.98, 0.8, 0.52)
+                atFrame(sand, ss, side * (p.width * 0.5 - 0.02), p.height(ss) - 0.03).scale(1.5, 0.55, 1.3)
+                sand.sphere(sz, 8, 5)
+            }
+            ss += 0.8
+        }
+        // a dusting of sand on the deck crests
+        let dust = mb(.PAINT); dust.color(1.0, 0.84, 0.58)
+        for k in 0..<p.waves {
+            let crest = p.d0 + p.lambda * (Float(k) + 0.5)
+            atFrame(dust, crest, 0, p.height(crest) - 0.02).scale(p.width * 0.42, 0.06, p.lambda * 0.22)
+            dust.sphere(1, 12, 6)
+        }
+    }
+
+    private func lanternBridge(_ p: LanternPiece) {
+        // planks fall away once their light has gone out
+        let pd = MeshBuilder(64)
+        pd.color(0.82, 0.74, 0.66)
+        pd.identity().translate(0, -0.035, 0)
+        pd.box(p.width * 0.5, 0.035, 0.135, 0.1, 0.02, 0.1 + p.width * 0.5, 0.48)
+        let data = pd.build()
+        for i in 0..<p.count {
+            let s = p.plankS(i)
+            let base = frame(s)
+            let spin = (Noise.hash(i, level.number, 5) - 0.5) * 120
+            dyn.append(DynObj(data, .PLANK, s, nil) { _, m in
+                let d = p.drop(i)
+                if d > 3 { return false }
+                let shake: Float = (p.dropStart[i] >= 0 && d == 0) ? Kt.sin(p.time * 60) * 0.015 : 0
+                Matrix.translateM(&m, base, shake, -0.5 * 9 * d * d, 0)
+                if d > 0 { Matrix.rotateM(&m, spin * d, 1, 0, 0.3) }
+                return true
+            })
+        }
+        // lantern posts, alternating sides; each bulb goes dark when the darkness passes it
+        let wood = mb(.WOOD); wood.color(0.9, 0.82, 0.74)
+        let metal = mb(.METAL); metal.color(0.3, 0.27, 0.24)
+        let bulb = MeshBuilder(256)
+        bulb.color(1, 0.78, 0.35)
+        bulb.identity().cylinder(0.1, 0.1, -0.06, 0.26, 8)
+        let bulbData = bulb.build()
+        var ss = p.s0 + 1
+        var side: Float = 1
+        while ss < p.s1 - 0.5 {
+            let u = side * (p.width * 0.5 + 0.12)
+            atFrame(wood, ss, u, 0.55); wood.box(0.05, 0.6, 0.05)
+            atFrame(metal, ss, u, 1.42); metal.cylinder(0.15, 0.04, 0, 0.13, 8)
+            atFrame(metal, ss, u, 1.08); metal.cylinder(0.13, 0.13, 0, 0.04, 8)
+            let base = frame(ss)
+            let at = ss
+            dyn.append(DynObj(bulbData, .GLOW, ss, nil) { _, m in
+                if !p.lit(at) { return false }
+                Matrix.translateM(&m, base, u, 1.14, 0)
+                return true
+            })
+            side = -side
+            ss += 2.2
+        }
+    }
+
+    private func gumdrops(_ p: GumdropPiece) {
+        let cols: [SIMD3<Float>] = [SIMD3(1.0, 0.42, 0.62), SIMD3(0.45, 0.9, 0.62), SIMD3(1.0, 0.86, 0.3),
+                                    SIMD3(0.66, 0.5, 1.0), SIMD3(1.0, 0.6, 0.3)]
+        for i in p.drops.indices {
+            let d = p.drops[i]
+            let c = cols[(i + level.number) % cols.count]
+            let gb = MeshBuilder(1024)
+            gb.color(c.x, c.y, c.z)
+            gb.identity().scale(1, 1.25, 1)
+            gb.sphere(d[2], 16, 10)
+            // sugar crystals
+            gb.color(min(c.x * 1.25, 1.3), min(c.y * 1.25, 1.3), min(c.z * 1.25, 1.3))
+            for k in 0..<10 {
+                let a = Float(k) * 2.39996
+                let h = 0.15 + Float(k % 5) * 0.17
+                let rr = d[2] * Kt.sqrt(Kt.max(0, 1 - h * h))
+                gb.identity().translate(Kt.cos(a) * rr, d[2] * 1.25 * h, Kt.sin(a) * rr)
+                gb.box(0.03, 0.03, 0.03)
+            }
+            let base = frame(d[0])
+            let u = d[1]
+            dyn.append(DynObj(gb.build(), .PAINT, d[0], nil) { _, m in
+                let w = p.wobble(i)
+                Matrix.translateM(&m, base, u, 0, 0)
+                Matrix.scaleM(&m, 1 + 0.18 * w, 1 - 0.22 * w, 1 + 0.18 * w)
                 return true
             })
         }

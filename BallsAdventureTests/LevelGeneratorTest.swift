@@ -101,11 +101,13 @@ final class LevelGeneratorTest: XCTestCase {
         func onRolling(_ speed: Float, _ grounded: Bool) {}
     }
 
-    /// The first ten levels must be winnable even without touching the screen.
+    /// The first ten levels must be winnable even without touching the screen (Android 1.0 controls, where the
+    /// ball always rolls; the 1.1 hold-to-roll version is `Version11Tests.testEasyLevelsWinByHolding`).
     func testEasyLevelsWinWithoutInput() {
         for n in 1...10 {
             let w = GameWorld(NoListener())
-            w.setLevel(LevelGenerator.generate(n))
+            w.classicControls = true
+            w.setLevel(LevelGenerator.generate(n, features: false))
             w.prepare()
             w.input.down(); w.input.up()
             var t: Float = 0

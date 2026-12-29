@@ -56,9 +56,14 @@ enum LevelGenerator {
         return (base + saw).coerceIn(0.03, 0.95)
     }
 
-    static func palette(_ n: Int) -> Int { ((n - 1) / 100) % 4 }
+    /// Android 1.1: eight worlds of 100 levels each, repeating (1.0 had the first four).
+    static let WORLDS = 8
+    static func palette(_ n: Int) -> Int { ((n - 1) / 100) % WORLDS }
+    /// Android 1.0 palette rule, kept for the 1.0 parity tests.
+    static func classicPalette(_ n: Int) -> Int { ((n - 1) / 100) % 4 }
 
-    static func generate(_ n: Int) -> Level { Gen(n.coerceIn(1, MAX_LEVEL)).run() }
+    /// The level as played (Android 1.1). `features: false` gives the Android 1.0 layout the golden tests pin down.
+    static func generate(_ n: Int, features: Bool = true) -> Level { Gen(n.coerceIn(1, MAX_LEVEL)).run(features: features) }
 }
 
 private final class Gen {
@@ -325,7 +330,7 @@ private final class Gen {
         return it.isEmpty ? nil : it[rng.int(it.count)]
     }
 
-    func run() -> Level {
+    func run(features: Bool) -> Level {
         track.start(0, 5, 0, 0)
         add(10) { a, b in StartPiece(a, b, 4.6) }
         let w0 = Kt.max(baseW, 3.4)
@@ -360,7 +365,13 @@ private final class Gen {
         }
         add(6) { a, b in PlainPiece(a, b, w0, true) }
         add(18) { a, b in FinishPiece(a, b, 4.6) }
-        return Level(number: n, track: track, pieces: pieces, coins: coins, speed: speed, difficulty: d,
-                     easy: easy, palette: LevelGenerator.palette(n))
+        if !features {
+            return Level(number: n, track: track, pieces: pieces, coins: coins, speed: speed, difficulty: d,
+                         easy: easy, palette: LevelGenerator.classicPalette(n))
+        }
+        let pal = LevelGenerator.palette(n)
+        let f = WorldFeatures.apply(n: n, track: track, pieces: pieces, coins: coins, speed: speed, d: d, palette: pal)
+        return Level(number: n, track: track, pieces: f.pieces, coins: f.coins, speed: speed, difficulty: d,
+                     easy: easy, palette: pal)
     }
 }

@@ -171,6 +171,7 @@ struct GameScreen: View {
 private struct SteerSurface: View {
     let input: GameInput
     @State private var lastX: CGFloat?
+    @State private var lastY: CGFloat = 0
     @State private var startY: CGFloat = 0
     @GestureState private var touching = false
 
@@ -181,13 +182,17 @@ private struct SteerSurface: View {
                 DragGesture(minimumDistance: 0)
                     .updating($touching) { _, state, _ in state = true }
                     .onChanged { v in
+                        let ms = v.time.timeIntervalSinceReferenceDate * 1000
                         if lastX == nil {
-                            input.down()
+                            input.down(Float(v.startLocation.y), ms)
                             lastX = v.startLocation.x
+                            lastY = v.startLocation.y
                             startY = v.startLocation.y
                         }
-                        input.move(Float(v.location.x - (lastX ?? v.location.x)), Float(v.location.y - startY))
+                        input.move(Float(v.location.x - (lastX ?? v.location.x)), Float(v.location.y - lastY),
+                                   y: Float(v.location.y), ms: ms, dyFromStart: Float(v.location.y - startY))
                         lastX = v.location.x
+                        lastY = v.location.y
                     }
             )
             .onChange(of: touching) { _, now in
@@ -312,7 +317,7 @@ private struct SwipeHint: View {
                 }
             }
             .frame(width: 220, height: 64)
-            GameText("SWIPE TO ROLL", size: 24)
+            GameText("HOLD TO ROLL", size: 24)
                 .padding(.horizontal, 26)
                 .padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 24, style: .circular)

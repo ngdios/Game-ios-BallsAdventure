@@ -36,7 +36,11 @@ final class Level {
         guard let f = pieces.last as? FinishPiece else { fatalError("Level must end with a FinishPiece") }
         finish = f
         checkpoints = pieces.compactMap { $0 as? CheckpointPiece }
+        lanterns = pieces.compactMap { $0 as? LanternPiece }
     }
+
+    /// Android 1.1 lantern bridges (ticked every step so their lights keep going out).
+    let lanterns: [LanternPiece]
 
     func pieceAt(_ s: Float) -> Piece {
         if s <= pieces[0].s1 { return pieces[0] }

@@ -7,6 +7,8 @@ struct HomeScreen: View {
     let nav: Navigator
     @Environment(AppGraph.self) private var g
     @State private var intro: CGFloat = 0
+    @State private var showDaily = false
+    @State private var today = ProgressRepository.today()
 
     init(_ nav: Navigator) { self.nav = nav }
 
@@ -52,6 +54,10 @@ struct HomeScreen: View {
             VStack(alignment: .trailing, spacing: 14) {
                 SideTab(label: "BALLS", icon: .BALL, color: GameColors.Ocean) { nav.push(.Store) }
                 SideTab(label: "LEVELS", icon: .GRID, color: GameColors.Wood) { nav.push(.Levels) }
+                SideTab(label: "DAILY", icon: .GIFT, color: GameColors.Coral, badge: progress.dailyDay(today) > 0) {
+                    today = ProgressRepository.today()
+                    showDaily = true
+                }
             }
             .offset(x: (1 - intro) * 300 * PX, y: 30)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -72,9 +78,22 @@ struct HomeScreen: View {
             .offset(y: (1 - intro) * 300 * PX)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
+        .overlay {
+            DailyRewardDialog(visible: showDaily, progress: progress, today: today, onClaim: {
+                if g.progress.claimDaily(today: today) > 0 { g.playUnlock() }
+                showDaily = false
+            }, onDismiss: { showDaily = false })
+        }
         .onChange(of: level, initial: true) { _, l in g.controller.showHome(l) }
         .onAppear {
             withAnimation(.compose(dampingRatio: 0.7, stiffness: 220)) { intro = 1 }
+            today = ProgressRepository.today()
+            // pops up by itself once per launch when today's reward is waiting
+            if !DailyRewardPrompt.shown && g.progress.state.dailyDay(today) > 0 {
+                DailyRewardPrompt.shown = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showDaily = true }
+            }
+            g.promptNotificationsOnce()
         }
     }
 }
@@ -119,6 +138,7 @@ private struct SideTab: View {
     let label: String
     let icon: IconKind
     let color: Color
+    var badge = false
     let onClick: () -> Void
     @Environment(AppGraph.self) private var g
 
@@ -130,6 +150,13 @@ private struct SideTab: View {
                 ZStack {
                     Circle().fill(Color.white.opacity(0.22))
                     GameIcon(icon, size: 24)
+                    if badge {
+                        Circle().fill(GameColors.Sun)
+                            .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
+                            .frame(width: 14, height: 14)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                            .pulseScale(0.85, 1.15, period: 700)
+                    }
                 }
                 .frame(width: 38, height: 38)
                 Spacer().frame(width: 10)

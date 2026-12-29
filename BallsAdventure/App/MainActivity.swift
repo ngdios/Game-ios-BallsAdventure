@@ -16,6 +16,8 @@ struct MainActivity: View {
             .onAppear {
                 // FLAG_KEEP_SCREEN_ON
                 UIApplication.shared.isIdleTimerDisabled = true
+                graph.reminders.cancelAll()
+                Task { await graph.reminders.refreshStatus() }
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
@@ -32,6 +34,11 @@ struct MainActivity: View {
         UIApplication.shared.isIdleTimerDisabled = true
         graph.sound.resume()
         graph.music.onResume()
+        graph.progress.expireRentals()
+        graph.controller.selectBall(graph.progress.state.selectedBall)
+        // back in the app: queued reminders would be out of date
+        graph.reminders.cancelAll()
+        Task { await graph.reminders.refreshStatus() }
     }
 
     private func onPause() {
@@ -41,5 +48,7 @@ struct MainActivity: View {
         graph.controller.pause()
         graph.sound.suspend()
         graph.music.onPause()
+        // Android 1.1 MainActivity.onStop: queue the daily and come-back reminders
+        graph.reminders.scheduleOnLeave(settings: graph.settings.state, progress: graph.progress.state)
     }
 }

@@ -7,6 +7,18 @@ enum Rarity: String, CaseIterable {
 
     var label: String { rawValue }
 
+    /// Android 1.1: coin price of a one-day rental.
+    var price: Int {
+        switch self {
+        case .COMMON: return 250
+        case .RARE: return 600
+        case .EPIC: return 1200
+        case .LEGENDARY: return 2500
+        }
+    }
+
+    var ordinal: Int { Rarity.allCases.firstIndex(of: self)! }
+
     /// ARGB, use with `Color(argb:)`.
     var color: UInt32 {
         switch self {
@@ -83,6 +95,21 @@ enum BallCatalog {
         BallDef(30, "Coconut", reflect: 0.0, spec: 0.12, gloss: 12, sheen: 0.7),
         BallDef(31, "Ocean Wave", reflect: 0.25, spec: 1.1, gloss: 170, clearcoat: 0.9, rarity: .EPIC),
     ]
+
+    /// Android 1.1: balls are kept forever by clearing a level. Ball 0 first, then by rarity, then by id.
+    static let unlockOrder: [Int] = [balls[0].id] + balls.dropFirst().sorted {
+        $0.rarity.ordinal != $1.rarity.ordinal ? $0.rarity.ordinal < $1.rarity.ordinal : $0.id < $1.id
+    }.map { $0.id }
+
+    private static let unlockLevels: [Int] = [0, 5, 15, 30, 50, 80, 115, 155, 200, 250, 310, 375, 445, 520, 600, 690,
+                                              785, 885, 990, 1100, 1220, 1345, 1475, 1610, 1750, 1900, 2055, 2215, 2380, 2550, 2725, 2900]
+
+    /// Level whose clear keeps ball [id] forever (0 = owned from the start).
+    static let unlockLevel: [Int] = {
+        var r = [Int](repeating: 0, count: balls.count)
+        for (i, id) in unlockOrder.enumerated() { r[id] = unlockLevels[i] }
+        return r
+    }()
 
     /// Kotlin `operator fun get(id)`: `BallCatalog[id]`, falls back to ball 0.
     static subscript(_ id: Int) -> BallDef { id >= 0 && id < balls.count ? balls[id] : balls[0] }

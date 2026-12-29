@@ -17,6 +17,16 @@ struct Settings: Equatable {
     var onboardingDone: Bool = false
     /// Levels screen shows the winding map (true) or the grid (false).
     var levelsMap: Bool = true
+    /// Android 1.1 "Ball speed": 0 = slow, 1 = medium, 2 = fast.
+    var ballSpeed: Int = 1
+    /// Android 1.1 "Notifications": daily reward reminders and come-back reminders.
+    var notifications: Bool = true
+    /// Android 1.1: the one automatic notification permission prompt has been shown.
+    var notifPrompted: Bool = false
+    /// Android 1.1 "Share data": consent to anonymous game stats and crash reports.
+    var shareData: Bool = true
+
+    static let ballSpeedFactors: [Float] = [0.75, 1, 1.25]
 
     /// Kotlin data-class `copy(...)`.
     func copy(musicOn: Bool? = nil, musicVolume: Float? = nil, sfxOn: Bool? = nil, sfxVolume: Float? = nil,
@@ -57,7 +67,11 @@ final class SettingsRepository {
             sensitivity: prefs.float("sensitivity", 1),
             quality: prefs.int("quality", 0),
             onboardingDone: prefs.bool("onboardingDone", false),
-            levelsMap: prefs.bool("levelsMap", true)
+            levelsMap: prefs.bool("levelsMap", true),
+            ballSpeed: prefs.int("ballSpeed", 1).coerceIn(0, 2),
+            notifications: prefs.bool("notifications", true),
+            notifPrompted: prefs.bool("notifPrompted", false),
+            shareData: prefs.bool("shareData", true)
         )
     }
 
@@ -73,6 +87,10 @@ final class SettingsRepository {
         prefs.set("quality", s.quality)
         prefs.set("onboardingDone", s.onboardingDone)
         prefs.set("levelsMap", s.levelsMap)
+        prefs.set("ballSpeed", s.ballSpeed)
+        prefs.set("notifications", s.notifications)
+        prefs.set("notifPrompted", s.notifPrompted)
+        prefs.set("shareData", s.shareData)
     }
 
     /// Swift convenience: `settings.edit { $0.musicOn.toggle() }` (same as `update`).
