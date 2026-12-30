@@ -55,6 +55,12 @@ struct SettingsScreen: View {
                             GameText(s.ballSpeed == 0 ? "Relaxed rolling, more time to steer"
                                      : s.ballSpeed == 2 ? "Quick rolling for experts" : "Normal rolling speed",
                                      size: 13, color: GlossColors.mint)
+                            Spacer().frame(height: 6)
+                            SectionLabel("Graphics").fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+                            Spacer().frame(height: 6)
+                            GlossSegmented(options: ["AUTO", "LOW", "HIGH"], selected: s.quality.coerceIn(0, 2)) { q in g.updateSettings { $0.quality = q } }
+                            Spacer().frame(height: 4)
+                            GameText(Self.graphicsCaption(s.quality), size: 13, color: GlossColors.mint)
                         }
                         .fillMaxWidth()
                         Spacer().frame(height: 18)
@@ -146,6 +152,15 @@ struct SettingsScreen: View {
         let id = toastId
         toast = text
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if toastId == id { toast = nil } }
+    }
+
+    /// Caption under the Graphics choice (Android Settings).
+    static func graphicsCaption(_ quality: Int) -> String {
+        switch quality {
+        case 1: return "Smoothest: no water reflections"
+        case 2: return "Best looking: full reflections"
+        default: return "Adjusts to keep the game smooth"
+        }
     }
 
     /// `mailto:` link built like Android's: subject "Balls Adventure v<version> - Support",

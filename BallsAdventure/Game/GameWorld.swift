@@ -103,6 +103,9 @@ final class GameWorld {
     /// Android 1.0 controls (always rolling, drag down/up to slow/speed). The physics goldens replay these;
     /// the game uses Android 1.1: hold to roll, let go to stop, pull down to roll back, swipe up to jump.
     var classicControls = false
+    /// The ball keeps rolling forward on its own once the level starts, without holding the screen.
+    /// Pull down still rolls back and swipe up still jumps. Off = Android 1.1 hold to roll, let go to stop.
+    var autoRun = false
     /// Android 1.1 "Ball speed": 0.75 slow, 1 medium, 1.25 fast.
     var ballSpeed: Float = 1
     /// Android 1.1 jump: vertical speed and the input buffer (a swipe just before landing still jumps).
@@ -233,7 +236,7 @@ final class GameWorld {
             else if dyr < -dead { speedFactor = 1 + 0.15 * ((-dyr - dead) / range).coerceIn(0, 1) }
             else { speedFactor = 1 }
         } else {
-            holding = snap.touching
+            holding = autoRun || snap.touching
             rollingBack = snap.touching && snap.pull > input.screenH * 0.07
             if snap.upSwipes > 0 && state == .PLAYING { jumpBuffer = GameWorld.JUMP_BUFFER }
         }

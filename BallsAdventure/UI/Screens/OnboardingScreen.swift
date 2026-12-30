@@ -8,7 +8,7 @@ private struct Page {
 }
 
 private let pages: [Page] = [
-    Page(title: "HOLD TO ROLL", body: "Hold to roll, let go to stop. Drag left/right to steer, pull down to roll back, swipe up to jump."),
+    Page(title: "TAP TO ROLL", body: "Tap once and the ball rolls by itself. Drag left/right to steer, pull down to roll back, swipe up to jump."),
     Page(title: "DODGE & JUMP", body: "Swinging mallets, gaps and moving planks stand in your way. Stay on the track!"),
     Page(title: "GRAB THE COINS", body: "Collect coins on the way to earn up to three stars on every level."),
     Page(title: "UNLOCK NEW BALLS", body: "From beach balls to lava cores — unlock new balls and 3000 levels to master."),

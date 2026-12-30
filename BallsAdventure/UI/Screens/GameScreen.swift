@@ -286,9 +286,15 @@ private struct ReadyHint: View {
                     }
                     .padding(.top, 150)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    SwipeHint()
-                        .padding(.bottom, 70)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    // Full-screen frame so the hint lines up with the 3D view, which also ignores the safe area.
+                    GeometryReader { geo in
+                        let place = GestureHint.placement(screenH: geo.size.height, safeBottom: geo.safeAreaInsets.bottom)
+                        SwipeHint()
+                            .scaleEffect(place.scale, anchor: .top)
+                            .frame(width: geo.size.width, alignment: .top)
+                            .offset(y: place.top)
+                    }
+                    .ignoresSafeArea()
                 }
                 .transition(.asymmetric(
                     insertion: AnyTransition.opacity.animation(.composeDefault)
@@ -300,29 +306,139 @@ private struct ReadyHint: View {
     }
 }
 
+/// The gesture the ready-screen hint is teaching right now. 1.1 cycles them every 3 s.
+enum GestureHint: Int, CaseIterable {
+    case STEER, JUMP, BACK
+
+    var caption: String {
+        switch self {
+        case .STEER: return "DRAG LEFT / RIGHT TO STEER"
+        case .JUMP: return "SWIPE UP TO JUMP"
+        case .BACK: return "PULL DOWN TO ROLL BACK"
+        }
+    }
+
+    var next: GestureHint { GestureHint(rawValue: (rawValue + 1) % GestureHint.allCases.count)! }
+
+    static let cycleSeconds: Double = 3.0
+
+    /// The ball's lowest point on screen while the level waits, as a fraction of the full screen height.
+    /// The camera's vertical field of view is fixed, so this is the same on every iPhone (measured 0.724).
+    static let ballBottomFraction: CGFloat = 0.735
+    /// Natural height of the hint: 100 motion area + pill + 6 gap + caption.
+    static let naturalHeight: CGFloat = 178
+
+    /// Where the hint goes so it never covers the ball: its top just below the ball, shrunk (not below
+    /// 0.7) when the space down to the home indicator is shorter than the hint.
+    static func placement(screenH: CGFloat, safeBottom: CGFloat) -> (top: CGFloat, scale: CGFloat) {
+        let top = screenH * ballBottomFraction + 6
+        let room = screenH - safeBottom - 8 - top
+        return (top, min(1, max(0.7, room / naturalHeight)))
+    }
+
+    /// Offset (pt) and alpha of trail dot `index` (0 is the lead dot) at loop phase `t` in 0..<1.
+    /// Jump: rises from +30 to -30 with an ease-out. Back: slides from -28 to +28 with a smoothstep.
+    static func flickDot(jump: Bool, t: Double, index: Int) -> (y: Double, alpha: Double) {
+        let p = t - 0.035 * Double(index)
+        if p < 0 { return (0, 0) }
+        func clamp01(_ v: Double) -> Double { min(max(v, 0), 1) }
+        if jump {
+            let q = 1 - clamp01((p - 0.12) / 0.22)
+            let y = 30 - (1 - q * q) * 60
+            let a = p < 0.12 ? p / 0.12 : (p < 0.45 ? 1 : (p < 0.65 ? 1 - (p - 0.45) / 0.2 : 0))
+            return (y, a)
+        } else {
+            let q = clamp01((p - 0.15) / 0.4)
+            let y = q * q * (3 - 2 * q) * 56 - 28
+            let a = p < 0.15 ? p / 0.15 : (p < 0.72 ? 1 : (p < 0.9 ? 1 - (p - 0.72) / 0.18 : 0))
+            return (y, a)
+        }
+    }
+}
+
 private struct SwipeHint: View {
+    @State private var hint: GestureHint = .STEER
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                RoundedRectangle(cornerRadius: 5, style: .circular).fill(Color.white.opacity(0.35)).frame(width: 200, height: 10)
-                GameIcon(.LEFT, size: 22).frame(maxWidth: .infinity, alignment: .leading)
-                GameIcon(.RIGHT, size: 22).frame(maxWidth: .infinity, alignment: .trailing)
-                TimelineView(.animation) { tl in
-                    let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
-                    Circle()
-                        .fill(RadialGradient(colors: [.white, Color(argb: 0xFFBFE9FF)], center: .center, startRadius: 0, endRadius: 19))
-                        .overlay(Circle().strokeBorder(GameColors.Ocean, lineWidth: 3))
-                        .frame(width: 38, height: 38)
-                        .offset(x: CGFloat(sin(t * 6.2832)) * 70)
-                }
+                HintMotion(hint: hint).id(hint).transition(.opacity)
             }
-            .frame(width: 220, height: 64)
-            GameText("HOLD TO ROLL", size: 24)
+            .frame(width: 220, height: 100)
+            .animation(.tween(250), value: hint)
+            GameText("TAP TO ROLL", size: 24)
                 .padding(.horizontal, 26)
                 .padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 24, style: .circular)
                     .fill(LinearGradient(colors: [GameColors.Ocean, Color(argb: 0xFF3FB3F0)], startPoint: .leading, endPoint: .trailing)))
+            Spacer().frame(height: 6)
+            ZStack {
+                GameText(hint.caption, size: 16, color: .white).id(hint).transition(.opacity)
+            }
+            .animation(.tween(250), value: hint)
         }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(GestureHint.cycleSeconds))
+                if Task.isCancelled { break }
+                hint = hint.next
+            }
+        }
+    }
+}
+
+/// The small looping animation above the pill: a dot on a track showing the current gesture.
+private struct HintMotion: View {
+    let hint: GestureHint
+    private static let track = Color.white.opacity(0.35)
+
+    var body: some View {
+        switch hint {
+        case .STEER:
+            ZStack {
+                RoundedRectangle(cornerRadius: 5, style: .circular).fill(Self.track).frame(width: 200, height: 10)
+                HStack(spacing: 0) {
+                    GameIcon(.LEFT, size: 22)
+                    Spacer(minLength: 0)
+                    GameIcon(.RIGHT, size: 22)
+                }
+                .frame(width: 200)
+                TimelineView(.animation) { tl in
+                    let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
+                    HintDot().offset(x: CGFloat(sin(t * 2 * .pi)) * 76)
+                }
+            }
+        case .JUMP, .BACK:
+            let jump = hint == .JUMP
+            ZStack {
+                RoundedRectangle(cornerRadius: 5, style: .circular).fill(Self.track).frame(width: 10, height: 84)
+                GameIcon(.LEFT, size: 22)
+                    .rotationEffect(.degrees(jump ? 90 : -90))
+                    .frame(width: 22, height: 84, alignment: jump ? .top : .bottom)
+                TimelineView(.animation) { tl in
+                    let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.2) / 1.2
+                    ZStack {
+                        // Jump leaves a 3-dot trail; roll back is a single dot. Trail dots draw behind the lead.
+                        ForEach((0..<(jump ? 3 : 1)).reversed(), id: \.self) { i in
+                            let d = GestureHint.flickDot(jump: jump, t: t, index: i)
+                            HintDot()
+                                .scaleEffect(1 - 0.15 * CGFloat(i))
+                                .opacity((1 - 0.35 * Double(i)) * d.alpha)
+                                .offset(y: CGFloat(d.y))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct HintDot: View {
+    var body: some View {
+        Circle()
+            .fill(RadialGradient(colors: [.white, Color(argb: 0xFFBFE9FF)], center: .center, startRadius: 0, endRadius: 19))
+            .overlay(Circle().strokeBorder(GameColors.Ocean, lineWidth: 3))
+            .frame(width: 38, height: 38)
     }
 }
 

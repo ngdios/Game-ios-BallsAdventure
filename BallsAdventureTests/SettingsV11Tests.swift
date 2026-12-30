@@ -125,12 +125,23 @@ final class SettingsV11Tests: XCTestCase {
 
     // MARK: graphics
 
+    /// Graphics AUTO / LOW / HIGH reaches the renderer; out-of-range stored values fall back into range.
     @MainActor
-    func testGraphicsAlwaysAutoLikeAndroid11() {
+    func testGraphicsSettingDrivesRenderer() {
         let g = AppGraph.shared
-        g.applySettings(g.settings.state.copy(quality: 2))
-        XCTAssertEqual(g.controller.quality, 0)
+        for q in 0...2 {
+            g.applySettings(g.settings.state.copy(quality: q))
+            XCTAssertEqual(g.controller.quality, q)
+        }
+        g.applySettings(g.settings.state.copy(quality: 7))
+        XCTAssertEqual(g.controller.quality, 2)
         g.applySettings(g.settings.state)
+    }
+
+    func testGraphicsCaptions() {
+        XCTAssertEqual(SettingsScreen.graphicsCaption(0), "Adjusts to keep the game smooth")
+        XCTAssertEqual(SettingsScreen.graphicsCaption(1), "Smoothest: no water reflections")
+        XCTAssertEqual(SettingsScreen.graphicsCaption(2), "Best looking: full reflections")
     }
 }
 

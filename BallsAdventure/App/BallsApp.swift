@@ -46,9 +46,10 @@ final class AppGraph {
         haptics.enabled = s.hapticsOn
         controller.world.sensitivity = s.sensitivity
         controller.world.ballSpeed = Settings.ballSpeedFactors[s.ballSpeed.coerceIn(0, 2)]
-        // Android 1.1 dropped the Graphics setting and always adjusts quality by itself. The stored
-        // value is kept as it is but no longer used.
-        controller.quality = 0
+        controller.world.autoRun = true
+        // Graphics: 0 Auto (adjusts by itself to keep the frame rate), 1 Low, 2 High. Takes effect at once,
+        // except anti-aliasing (High only), which is set up when the 3D view is created at start-up.
+        controller.quality = s.quality.coerceIn(0, 2)
     }
 
     /// Android 1.1: on the first Home or Onboarding screen, ask once for notification permission
