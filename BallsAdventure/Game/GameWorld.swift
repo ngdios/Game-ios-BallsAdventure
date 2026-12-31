@@ -56,8 +56,14 @@ final class GameInput {
 
     init() {}
 
+    /// Upward travel of the current stroke, and how much downward travel after a swipe-up is ignored:
+    /// the finger may go back to where the swipe started without it counting as a pull-down.
+    private var stroke: Float = 0
+    private var recoil: Float = 0
+    private var swipeMs: Double = -1e9
+
     func down(_ y: Float = 0, _ ms: Double = 0) {
-        lock.lock(); touching = true; dyRel = 0; pull = 0; downEvents += 1; anchorY = y; anchorMs = ms; lock.unlock()
+        lock.lock(); touching = true; dyRel = 0; pull = 0; recoil = 0; stroke = 0; downEvents += 1; anchorY = y; anchorMs = ms; lock.unlock()
     }
     /// Classic (Android 1.0) form: x delta and the vertical distance from the touch-down point.
     func move(_ ddx: Float, _ dyFromStart: Float) { lock.lock(); dx += ddx; dyRel = dyFromStart; lock.unlock() }
@@ -66,12 +72,29 @@ final class GameInput {
         lock.lock()
         dx += ddx
         dyRel = dyFromStart
-        if abs(ddy) > abs(ddx) * 1.5 { pull = Swift.max(0, pull + ddy) }
+        if abs(ddy) > abs(ddx) * 1.5 {
+            if ddy < 0 {
+                pull = Swift.max(0, pull + ddy)
+                stroke -= ddy
+                // a swipe that is still rising: the whole rise may be undone without counting as a pull
+                if ms - swipeMs <= swipeWindowMs { recoil = Swift.max(recoil, stroke) }
+            } else {
+                // after a swipe-up the finger drifting back down is not a pull-down
+                let undo = Swift.min(ddy, recoil)
+                recoil -= undo
+                pull += ddy - undo
+                stroke = 0
+            }
+        }
         if y > anchorY + swipeSlack || ms - anchorMs > swipeWindowMs { anchorY = y; anchorMs = ms }
-        else if anchorY - y > swipeRise { upSwipes += 1; anchorY = y; anchorMs = ms }
+        else if anchorY - y > swipeRise {
+            upSwipes += 1; anchorY = y; anchorMs = ms
+            swipeMs = ms
+            recoil = Swift.max(recoil, stroke)
+        }
         lock.unlock()
     }
-    func up() { lock.lock(); touching = false; dyRel = 0; pull = 0; lock.unlock() }
+    func up() { lock.lock(); touching = false; dyRel = 0; pull = 0; recoil = 0; stroke = 0; lock.unlock() }
 
     final class Snapshot {
         var dx: Float = 0

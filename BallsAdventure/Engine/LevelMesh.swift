@@ -823,7 +823,7 @@ final class LevelMesh {
         let m = mb(.METAL); m.color(1, 1, 1)
         atFrame(m, c, 0, 0.0)
         m.bevelBox(hw + 0.12, 0.05, JumpPadPiece.PAD_LEN * 0.5 + 0.12, 0.03)
-        // glowing chevrons pointing over the gap
+        // glowing chevrons pointing up the track
         let g = mb(.GLOW); g.color(0.4, 1, 0.55)
         for k in 0..<2 {
             let ss = p.padS0 + 0.3 + Float(k) * 0.5

@@ -166,6 +166,45 @@ final class Version11Tests: XCTestCase {
         XCTAssertGreaterThan(w.ball.vy, 4)
     }
 
+    /// Swipes up from y 700 on a phone-sized screen; returns the finger's y and the time after the swipe.
+    private func phoneSwipeUp(_ w: GameWorld, _ ms: inout Double) -> Float {
+        var y: Float = 700
+        for _ in 1...5 { ms += 16; y -= 16; w.input.move(0, -16, y: y, ms: ms, dyFromStart: y - 700) }
+        return y
+    }
+
+    func testFingerReturningAfterJumpKeepsRolling() {
+        // bug: the finger sliding back down after a swipe-up counted as "pull down", so the ball
+        // braked and rolled backwards on landing
+        let (w, lis) = world()
+        w.input.screenW = 390; w.input.screenH = 844
+        var ms: Double = 0
+        w.input.down(700, ms)
+        run(w, 2)
+        var y = phoneSwipeUp(w, &ms)
+        for _ in 1...8 { ms += 20; y += 10; w.input.move(0, 10, y: y, ms: ms, dyFromStart: y - 700); w.update(Float(1) / 60) }
+        XCTAssertEqual(lis.jumps, 1)
+        run(w, 2.5)
+        XCTAssertTrue(w.ball.grounded, "landed")
+        XCTAssertFalse(w.rollingBack)
+        XCTAssertGreaterThan(w.ball.vs, 5.5, "still rolling at full speed after landing")
+    }
+
+    func testPullDownAfterJumpStillRollsBack() {
+        let (w, _) = world()
+        w.input.screenW = 390; w.input.screenH = 844
+        var ms: Double = 0
+        w.input.down(700, ms)
+        run(w, 2)
+        var y = phoneSwipeUp(w, &ms)
+        run(w, 0.3)
+        // back to the start (80) and then a further 80 below it
+        for _ in 1...16 { ms += 20; y += 10; w.input.move(0, 10, y: y, ms: ms, dyFromStart: y - 700); w.update(Float(1) / 60) }
+        run(w, 2.5)
+        XCTAssertTrue(w.rollingBack)
+        XCTAssertLessThan(w.ball.vs, -1, "a real pull-down still rolls back")
+    }
+
     func testSlowSwipeDoesNotJump() {
         let (w, lis) = world()
         w.input.down(800, 0)
@@ -232,14 +271,40 @@ final class Version11Tests: XCTestCase {
 
     func testJumpPadsFromLevelFour() {
         for n in 1...3 { XCTAssertFalse(LevelGenerator.generate(n).pieces.contains { $0 is JumpPadPiece }) }
-        XCTAssertTrue(LevelGenerator.generate(4).pieces.contains { $0 is JumpPadPiece })
-        for n in 4...LevelGenerator.MAX_LEVEL {
+        XCTAssertTrue(LevelGenerator.generate(4).pieces.contains { $0 is JumpPadPiece }, "level 4 introduces the jump pad")
+        let withPads = (4...200).filter { n in LevelGenerator.generate(n).pieces.contains { $0 is JumpPadPiece } }.count
+        XCTAssertGreaterThan(withPads, 60, "a basic piece, as common as the booster")
+        for n in [4, 50, 300] {
+            XCTAssertFalse(LevelGenerator.generate(n, features: false).pieces.contains { $0 is JumpPadPiece }, "1.0 levels unchanged")
+        }
+    }
+
+    func testJumpPadThrowsTheBallUpAndItLandsOnTheDeck() {
+        // every pad in the first 400 levels: rolling over it at level speed launches the ball, which comes down on track
+        var checked = 0
+        for n in 4...400 {
             let l = LevelGenerator.generate(n)
-            for case let p as JumpPadPiece in l.pieces {
-                let reach = Phys.flightDistance(l.speed, Phys.BOUNCE_VY, 0)
-                if p.gapS1 - p.padS0 > reach * 0.85 { XCTFail("level \(n) pad gap \(p.gapS1 - p.padS0) vs reach \(reach)") }
+            for case let pad as JumpPadPiece in l.pieces {
+                let (w, lis) = world(n)
+                w.input.down(800, 0)
+                run(w, 0.2)
+                w.ball.s = pad.padS0 - 2; w.ball.u = 0; w.ball.vs = l.speed; w.ball.vy = 0; w.ball.grounded = true
+                w.ball.y = l.track.y(w.ball.s) + Phys.R
+                var launched = false, landed = false
+                var t: Float = 0
+                while t < 4 && w.state == .PLAYING && !landed {
+                    let wasGrounded = w.ball.grounded
+                    w.update(Float(1) / 60); t += Float(1) / 60
+                    if wasGrounded && !w.ball.grounded && w.ball.vy > 5 { launched = true }
+                    if launched && w.ball.grounded { landed = true }
+                }
+                XCTAssertTrue(launched, "level \(n) pad at \(pad.padS0) did not launch")
+                XCTAssertTrue(landed && w.state == .PLAYING, "level \(n) pad at \(pad.padS0): ball did not land safely (\(w.state))")
+                XCTAssertEqual(lis.jumps, 0, "the pad is not a player jump")
+                checked += 1
             }
         }
+        XCTAssertGreaterThan(checked, 100)
     }
 
     func testGumdropsLeaveALane() {

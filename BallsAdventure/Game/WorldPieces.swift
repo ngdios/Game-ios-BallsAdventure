@@ -1,37 +1,24 @@
 import Foundation
 import GameKit
 
-// Android 1.1 pieces: the jump pad (from level 4) and the signature obstacle of each new world
-// (Snowy Peaks ice, Desert Oasis dunes, Lantern Night lantern bridge, Candy Land gumdrops).
-// They are placed over plain stretches by `WorldFeatures`, so the track itself never changes.
+// Android 1.1 pieces: the jump pad (a basic piece from level 4, laid by `LevelGenerator`) and the
+// signature obstacle of each new world (Snowy Peaks ice, Desert Oasis dunes, Lantern Night lantern bridge,
+// Candy Land gumdrops), which `WorldFeatures` places over plain stretches.
 
 private let PI_F = Float(Double.pi)
 
-/// A spring pad in front of a short gap: rolling over it throws the ball across.
+/// A spring pad on a straight deck: rolling over it throws the ball up into the air.
 final class JumpPadPiece: PlainPiece {
-    let padS0: Float
-    let gapLen: Float
-    /// The level speed: the pad throws at least this fast, so a slow ball still clears the gap.
-    let launchSpeed: Float
-    init(_ s0: Float, _ s1: Float, _ width: Float, _ rails: Bool, padS0: Float, gapLen: Float, launchSpeed: Float) {
-        self.padS0 = padS0; self.gapLen = gapLen; self.launchSpeed = launchSpeed
-        super.init(s0, s1, width, rails)
-    }
-    static let PAD_LEN: Float = 1.2
+    static let PAD_LEN: Float = 1.4
+    /// Upward speed the pad gives the ball (Android 1.1).
+    static let LAUNCH_VY: Float = 7
+    var padS0: Float { s0 + 3 }
     var padS1: Float { padS0 + JumpPadPiece.PAD_LEN }
-    var gapS0: Float { padS1 + 0.6 }
-    var gapS1: Float { gapS0 + gapLen }
-    var padW: Float { Kt.min(width - 0.4, 1.9) }
-    override var hazard: Bool { true }
-    override func forceSpeed(_ s: Float) -> Bool { s >= padS0 && s < gapS1 }
-    override func surface(_ s: Float, _ u: Float, _ t: Float) -> Float { s > gapS0 && s < gapS1 ? .nan : super.surface(s, u, t) }
-    override func spans(_ s: Float, _ out: inout [Float]) -> Int { s > gapS0 - 0.05 && s < gapS1 + 0.05 ? 0 : super.spans(s, &out) }
-    override func hasDeck(_ s: Float) -> Bool { s <= gapS0 || s >= gapS1 }
+    var padW: Float { Kt.min(width - 0.6, 1.8) }
     override func update(_ ball: Ball, _ t: Float, _ dt: Float, _ ev: PieceEvents) {
-        if ball.grounded && padS0 <= ball.s && ball.s <= padS1 && abs(ball.u) < padW * 0.5 + 0.25 {
+        if ball.grounded && ball.vs > 1 && padS0 <= ball.s && ball.s <= padS1 && abs(ball.u) < padW * 0.5 + 0.2 {
             ball.grounded = false
-            ball.vy = Phys.BOUNCE_VY
-            ball.vs = Kt.max(ball.vs, launchSpeed)
+            ball.vy = JumpPadPiece.LAUNCH_VY
             ev.onBounce()
         }
     }

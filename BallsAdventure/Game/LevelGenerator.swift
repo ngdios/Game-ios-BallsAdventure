@@ -9,12 +9,15 @@ enum LevelGenerator {
     static let EASY_LEVELS = 10
 
     enum Mech: CaseIterable {
-        case SLOPE, BOOSTER, HALFPIPE, NARROW, GAP, TILT, HOLES, MOVING,
+        /// JUMPPAD is Android 1.1 only: it sits between SLOPE and BOOSTER there, so the 1.1 random sequence
+        /// is reproduced, and it is left out of the 1.0 levels (`features: false`).
+        case SLOPE, JUMPPAD, BOOSTER, HALFPIPE, NARROW, GAP, TILT, HOLES, MOVING,
              CONVEYOR, MALLET, SWEEPER, PUSHER, SPLIT, BARRELS, COLLAPSE, BOUNCE
 
         var intro: Int {
             switch self {
             case .SLOPE: return 3
+            case .JUMPPAD: return 4
             case .BOOSTER: return 5
             case .HALFPIPE: return 7
             case .NARROW: return 11
@@ -63,7 +66,9 @@ enum LevelGenerator {
     static func classicPalette(_ n: Int) -> Int { ((n - 1) / 100) % 4 }
 
     /// The level as played (Android 1.1). `features: false` gives the Android 1.0 layout the golden tests pin down.
-    static func generate(_ n: Int, features: Bool = true) -> Level { Gen(n.coerceIn(1, MAX_LEVEL)).run(features: features) }
+    static func generate(_ n: Int, features: Bool = true) -> Level {
+        Gen(n.coerceIn(1, MAX_LEVEL), v11: features).run(features: features)
+    }
 }
 
 private final class Gen {
@@ -83,7 +88,7 @@ private final class Gen {
     let featured: [Mech]
     let target: Float
 
-    init(_ n: Int) {
+    init(_ n: Int, v11: Bool) {
         // Same initialisation order as the Kotlin property initialisers (target may draw from rng).
         self.n = n
         rng = Rng(Int64(n) * 7919 + 104729)
@@ -91,8 +96,9 @@ private final class Gen {
         easy = n <= LevelGenerator.EASY_LEVELS
         speed = easy ? 6.0 + Float(n - 1) * 0.08 : LevelGenerator.lerp(6.6, 10.6, d)
         baseW = easy ? 4.0 : LevelGenerator.lerp(3.7, 2.3, d)
-        available = Mech.allCases.filter { $0.intro <= n }
-        featured = Mech.allCases.filter { n >= $0.intro && n < $0.intro + 2 }
+        let mechs = Mech.allCases.filter { v11 || $0 != .JUMPPAD }
+        available = mechs.filter { $0.intro <= n }
+        featured = mechs.filter { n >= $0.intro && n < $0.intro + 2 }
         target = easy ? 150 + Float(n) * 6 : LevelGenerator.lerp(230, 560, d) + rng.range(-20, 20)
     }
 
@@ -170,6 +176,19 @@ private final class Gen {
             let w = baseW
             let p = add(rng.range(12, 16), 0, rng.chance(0.3) ? chooseDy(1) : 0) { a, b in BoosterPiece(a, b, w, self.railsFor()) }
             coinRow(p, (p as! BoosterPiece).padS1 + 1, 5, 0, 0, 2.2)
+        case .JUMPPAD:
+            // Android 1.1: a pad on a straight deck throws the ball up; the coins trace its flight
+            let w = baseW
+            let len = Phys.flightDistance(speed * 1.3, JumpPadPiece.LAUNCH_VY, 0) + 4.4 + 3
+            let p = add(len, 0, 0) { a, b in JumpPadPiece(a, b, w, self.railsFor()) } as! JumpPadPiece
+            let y0 = track.y(p.padS0)
+            let reach = Phys.flightDistance(speed, JumpPadPiece.LAUNCH_VY, 0)
+            var x: Float = 0.6
+            while x < reach - 0.6 {
+                let t = x / speed
+                coins.append(Coin(p.padS0 + x, 0, JumpPadPiece.LAUNCH_VY * t + y0 - 0.5 * Phys.G * t * t + Phys.R + 0.15))
+                x += 1.3
+            }
         case .HALFPIPE:
             let w: Float = 4.4
             let p = add(rng.range(14, 22), chooseTurn(0.9), 0) { a, b in HalfPipePiece(a, b, w, 1.6) }
@@ -339,7 +358,7 @@ private final class Gen {
         var checkpointPlaced = false
         let wantsCheckpoint = n > 30 && target > 300
         let hazards = LevelGenerator.HAZARDS.filter { available.contains($0) }
-        let basics: [Mech] = [.SLOPE, .BOOSTER, .HALFPIPE]
+        let basics: [Mech] = [.SLOPE, .JUMPPAD, .BOOSTER, .HALFPIPE]
         while track.length < target {
             if wantsCheckpoint && !checkpointPlaced && track.length > target * 0.5 {
                 let w = Kt.max(baseW, 3)
